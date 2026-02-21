@@ -1,0 +1,478 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A11111110000000000000001 /* LyricsApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12222220000000000000001 /* LyricsApp.swift */; };
+		A11111110000000000000002 /* MusicManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12222220000000000000002 /* MusicManager.swift */; };
+		A11111110000000000000003 /* LyricsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12222220000000000000003 /* LyricsView.swift */; };
+		A11111110000000000000004 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12222220000000000000004 /* SettingsView.swift */; };
+		A11111110000000000000005 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A12222220000000000000007 /* Assets.xcassets */; };
+		A11111110000000000000008 /* AppleMusicManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12222220000000000000008 /* AppleMusicManager.swift */; };
+		A11111110000000000000009 /* LyricsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12222220000000000000009 /* LyricsService.swift */; };
+		A11111110000000000000010 /* ChineseConverter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12222220000000000000010 /* ChineseConverter.swift */; };
+		A11111110000000000000011 /* HKVariants.ocd2 in Resources */ = {isa = PBXBuildFile; fileRef = A19999990000000000000001 /* HKVariants.ocd2 */; };
+		A11111110000000000000012 /* HKVariantsRev.ocd2 in Resources */ = {isa = PBXBuildFile; fileRef = A19999990000000000000002 /* HKVariantsRev.ocd2 */; };
+		A11111110000000000000013 /* HKVariantsRevPhrases.ocd2 in Resources */ = {isa = PBXBuildFile; fileRef = A19999990000000000000003 /* HKVariantsRevPhrases.ocd2 */; };
+		A11111110000000000000014 /* JPShinjitaiCharacters.ocd2 in Resources */ = {isa = PBXBuildFile; fileRef = A19999990000000000000004 /* JPShinjitaiCharacters.ocd2 */; };
+		A11111110000000000000015 /* JPShinjitaiPhrases.ocd2 in Resources */ = {isa = PBXBuildFile; fileRef = A19999990000000000000005 /* JPShinjitaiPhrases.ocd2 */; };
+		A11111110000000000000016 /* JPVariants.ocd2 in Resources */ = {isa = PBXBuildFile; fileRef = A19999990000000000000006 /* JPVariants.ocd2 */; };
+		A11111110000000000000017 /* JPVariantsRev.ocd2 in Resources */ = {isa = PBXBuildFile; fileRef = A19999990000000000000007 /* JPVariantsRev.ocd2 */; };
+		A11111110000000000000018 /* STCharacters.ocd2 in Resources */ = {isa = PBXBuildFile; fileRef = A19999990000000000000008 /* STCharacters.ocd2 */; };
+		A11111110000000000000019 /* STPhrases.ocd2 in Resources */ = {isa = PBXBuildFile; fileRef = A19999990000000000000009 /* STPhrases.ocd2 */; };
+		A11111110000000000000020 /* TSCharacters.ocd2 in Resources */ = {isa = PBXBuildFile; fileRef = A19999990000000000000010 /* TSCharacters.ocd2 */; };
+		A11111110000000000000021 /* TSPhrases.ocd2 in Resources */ = {isa = PBXBuildFile; fileRef = A19999990000000000000011 /* TSPhrases.ocd2 */; };
+		A11111110000000000000022 /* TWPhrases.ocd2 in Resources */ = {isa = PBXBuildFile; fileRef = A19999990000000000000012 /* TWPhrases.ocd2 */; };
+		A11111110000000000000023 /* TWPhrasesRev.ocd2 in Resources */ = {isa = PBXBuildFile; fileRef = A19999990000000000000013 /* TWPhrasesRev.ocd2 */; };
+		A11111110000000000000024 /* TWVariants.ocd2 in Resources */ = {isa = PBXBuildFile; fileRef = A19999990000000000000014 /* TWVariants.ocd2 */; };
+		A11111110000000000000025 /* TWVariantsRev.ocd2 in Resources */ = {isa = PBXBuildFile; fileRef = A19999990000000000000015 /* TWVariantsRev.ocd2 */; };
+		A11111110000000000000026 /* TWVariantsRevPhrases.ocd2 in Resources */ = {isa = PBXBuildFile; fileRef = A19999990000000000000016 /* TWVariantsRevPhrases.ocd2 */; };
+/* End PBXBuildFile section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		A18888880000000000000010 /* XCLocalSwiftPackageReference "SwiftyOpenCC" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = LocalPackages/SwiftyOpenCC;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A18888880000000000000011 /* OpenCC */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A18888880000000000000010 /* XCLocalSwiftPackageReference "SwiftyOpenCC" */;
+			productName = OpenCC;
+		};
+/* End XCSwiftPackageProductDependency section */
+
+/* Begin PBXFileReference section */
+		A13333330000000000000001 /* Lyrics.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Lyrics.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A12222220000000000000001 /* LyricsApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsApp.swift; sourceTree = "<group>"; };
+		A12222220000000000000002 /* MusicManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicManager.swift; sourceTree = "<group>"; };
+		A12222220000000000000003 /* LyricsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsView.swift; sourceTree = "<group>"; };
+		A12222220000000000000004 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		A12222220000000000000005 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A12222220000000000000006 /* Lyrics.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Lyrics.entitlements; sourceTree = "<group>"; };
+		A12222220000000000000007 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A12222220000000000000008 /* AppleMusicManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleMusicManager.swift; sourceTree = "<group>"; };
+		A12222220000000000000009 /* LyricsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsService.swift; sourceTree = "<group>"; };
+		A12222220000000000000010 /* ChineseConverter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChineseConverter.swift; sourceTree = "<group>"; };
+		A19999990000000000000001 /* HKVariants.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = HKVariants.ocd2; sourceTree = "<group>"; };
+		A19999990000000000000002 /* HKVariantsRev.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = HKVariantsRev.ocd2; sourceTree = "<group>"; };
+		A19999990000000000000003 /* HKVariantsRevPhrases.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = HKVariantsRevPhrases.ocd2; sourceTree = "<group>"; };
+		A19999990000000000000004 /* JPShinjitaiCharacters.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = JPShinjitaiCharacters.ocd2; sourceTree = "<group>"; };
+		A19999990000000000000005 /* JPShinjitaiPhrases.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = JPShinjitaiPhrases.ocd2; sourceTree = "<group>"; };
+		A19999990000000000000006 /* JPVariants.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = JPVariants.ocd2; sourceTree = "<group>"; };
+		A19999990000000000000007 /* JPVariantsRev.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = JPVariantsRev.ocd2; sourceTree = "<group>"; };
+		A19999990000000000000008 /* STCharacters.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = STCharacters.ocd2; sourceTree = "<group>"; };
+		A19999990000000000000009 /* STPhrases.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = STPhrases.ocd2; sourceTree = "<group>"; };
+		A19999990000000000000010 /* TSCharacters.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = TSCharacters.ocd2; sourceTree = "<group>"; };
+		A19999990000000000000011 /* TSPhrases.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = TSPhrases.ocd2; sourceTree = "<group>"; };
+		A19999990000000000000012 /* TWPhrases.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = TWPhrases.ocd2; sourceTree = "<group>"; };
+		A19999990000000000000013 /* TWPhrasesRev.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = TWPhrasesRev.ocd2; sourceTree = "<group>"; };
+		A19999990000000000000014 /* TWVariants.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = TWVariants.ocd2; sourceTree = "<group>"; };
+		A19999990000000000000015 /* TWVariantsRev.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = TWVariantsRev.ocd2; sourceTree = "<group>"; };
+		A19999990000000000000016 /* TWVariantsRevPhrases.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = TWVariantsRevPhrases.ocd2; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A14444440000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A15555550000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				A15555550000000000000002 /* Lyrics */,
+				A15555550000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A15555550000000000000002 /* Lyrics */ = {
+			isa = PBXGroup;
+			children = (
+				A12222220000000000000007 /* Assets.xcassets */,
+				A15555550000000000000006 /* Resources */,
+				A12222220000000000000005 /* Info.plist */,
+				A12222220000000000000006 /* Lyrics.entitlements */,
+				A12222220000000000000001 /* LyricsApp.swift */,
+				A15555550000000000000004 /* Managers */,
+				A15555550000000000000005 /* Views */,
+				A12222220000000000000010 /* ChineseConverter.swift */,
+			);
+			path = Lyrics;
+			sourceTree = "<group>";
+		};
+		A15555550000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A13333330000000000000001 /* Lyrics.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A15555550000000000000004 /* Managers */ = {
+			isa = PBXGroup;
+			children = (
+				A12222220000000000000002 /* MusicManager.swift */,
+				A12222220000000000000008 /* AppleMusicManager.swift */,
+				A12222220000000000000009 /* LyricsService.swift */,
+			);
+			path = Managers;
+			sourceTree = "<group>";
+		};
+		A15555550000000000000005 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				A12222220000000000000003 /* LyricsView.swift */,
+				A12222220000000000000004 /* SettingsView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		A15555550000000000000006 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				A15555550000000000000007 /* Dictionary */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		A15555550000000000000007 /* Dictionary */ = {
+			isa = PBXGroup;
+			children = (
+				A19999990000000000000001 /* HKVariants.ocd2 */,
+				A19999990000000000000002 /* HKVariantsRev.ocd2 */,
+				A19999990000000000000003 /* HKVariantsRevPhrases.ocd2 */,
+				A19999990000000000000004 /* JPShinjitaiCharacters.ocd2 */,
+				A19999990000000000000005 /* JPShinjitaiPhrases.ocd2 */,
+				A19999990000000000000006 /* JPVariants.ocd2 */,
+				A19999990000000000000007 /* JPVariantsRev.ocd2 */,
+				A19999990000000000000008 /* STCharacters.ocd2 */,
+				A19999990000000000000009 /* STPhrases.ocd2 */,
+				A19999990000000000000010 /* TSCharacters.ocd2 */,
+				A19999990000000000000011 /* TSPhrases.ocd2 */,
+				A19999990000000000000012 /* TWPhrases.ocd2 */,
+				A19999990000000000000013 /* TWPhrasesRev.ocd2 */,
+				A19999990000000000000014 /* TWVariants.ocd2 */,
+				A19999990000000000000015 /* TWVariantsRev.ocd2 */,
+				A19999990000000000000016 /* TWVariantsRevPhrases.ocd2 */,
+			);
+			path = Dictionary;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A16666660000000000000001 /* Lyrics */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A17777770000000000000003 /* Build configuration list for PBXNativeTarget "Lyrics" */;
+			buildPhases = (
+				A16666660000000000000002 /* Sources */,
+				A14444440000000000000001 /* Frameworks */,
+				A16666660000000000000003 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Lyrics;
+			packageProductDependencies = (
+				A18888880000000000000011 /* OpenCC */,
+			);
+			productName = Lyrics;
+			productReference = A13333330000000000000001 /* Lyrics.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A18888880000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					A16666660000000000000001 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+				};
+			};
+			buildConfigurationList = A17777770000000000000001 /* Build configuration list for PBXProject "Lyrics" */;
+			compatibilityVersion = "Xcode 16.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+				"zh-Hans",
+			);
+			mainGroup = A15555550000000000000001;
+			packageReferences = (
+				A18888880000000000000010 /* XCLocalSwiftPackageReference "SwiftyOpenCC" */,
+			);
+			productRefGroup = A15555550000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A16666660000000000000001 /* Lyrics */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A16666660000000000000003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A11111110000000000000005 /* Assets.xcassets in Resources */,
+				A11111110000000000000011 /* HKVariants.ocd2 in Resources */,
+				A11111110000000000000012 /* HKVariantsRev.ocd2 in Resources */,
+				A11111110000000000000013 /* HKVariantsRevPhrases.ocd2 in Resources */,
+				A11111110000000000000014 /* JPShinjitaiCharacters.ocd2 in Resources */,
+				A11111110000000000000015 /* JPShinjitaiPhrases.ocd2 in Resources */,
+				A11111110000000000000016 /* JPVariants.ocd2 in Resources */,
+				A11111110000000000000017 /* JPVariantsRev.ocd2 in Resources */,
+				A11111110000000000000018 /* STCharacters.ocd2 in Resources */,
+				A11111110000000000000019 /* STPhrases.ocd2 in Resources */,
+				A11111110000000000000020 /* TSCharacters.ocd2 in Resources */,
+				A11111110000000000000021 /* TSPhrases.ocd2 in Resources */,
+				A11111110000000000000022 /* TWPhrases.ocd2 in Resources */,
+				A11111110000000000000023 /* TWPhrasesRev.ocd2 in Resources */,
+				A11111110000000000000024 /* TWVariants.ocd2 in Resources */,
+				A11111110000000000000025 /* TWVariantsRev.ocd2 in Resources */,
+				A11111110000000000000026 /* TWVariantsRevPhrases.ocd2 in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A16666660000000000000002 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A11111110000000000000001 /* LyricsApp.swift in Sources */,
+				A11111110000000000000002 /* MusicManager.swift in Sources */,
+				A11111110000000000000003 /* LyricsView.swift in Sources */,
+				A11111110000000000000004 /* SettingsView.swift in Sources */,
+				A11111110000000000000008 /* AppleMusicManager.swift in Sources */,
+				A11111110000000000000009 /* LyricsService.swift in Sources */,
+				A11111110000000000000010 /* ChineseConverter.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		A17777770000000000000004 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		A17777770000000000000005 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		A17777770000000000000006 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Lyrics/Lyrics.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_ASSET_PATHS = "";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Lyrics/Info.plist;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lyrics.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		A17777770000000000000007 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Lyrics/Lyrics.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_ASSET_PATHS = "";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Lyrics/Info.plist;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lyrics.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A17777770000000000000001 /* Build configuration list for PBXProject "Lyrics" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A17777770000000000000004 /* Debug */,
+				A17777770000000000000005 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A17777770000000000000003 /* Build configuration list for PBXNativeTarget "Lyrics" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A17777770000000000000006 /* Debug */,
+				A17777770000000000000007 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A18888880000000000000001 /* Project object */;
+}

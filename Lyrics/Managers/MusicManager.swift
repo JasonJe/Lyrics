@@ -1,0 +1,180 @@
+import SwiftUI
+import Combine
+
+// 歌词数据模型（用于 UI 显示）
+struct LyricLine: Identifiable, Hashable {
+    let id = UUID()
+    let text: String
+    let timestamp: TimeInterval
+}
+
+// 音乐状态管理 - 整合 Apple Music 和歌词服务
+class MusicManager: ObservableObject {
+    // Apple Music 数据
+    @Published var currentSongTitle: String = "等待播放..."
+    @Published var currentArtist: String = "Apple Music"
+    @Published var currentAlbum: String = ""
+    @Published var artwork: NSImage?
+    @Published var isPlaying: Bool = false
+    @Published var isAppleMusicRunning: Bool = false
+    
+    // 歌词相关
+    @Published var lyrics: [LyricLine] = []
+    @Published var currentLyricIndex: Int = 0
+    @Published var lyricsSource: String = ""
+    @Published var lyricsNotFound: Bool = false
+    
+    // 服务
+    let appleMusicManager = AppleMusicManager()
+    let lyricsService = LyricsService()
+    
+    private var cancellables = Set<AnyCancellable>()
+    private var lastTrackName: String = ""
+    private var updateTimer: Timer?
+    
+    init() {
+        setupBindings()
+        startUpdateTimer()
+    }
+    
+    // MARK: - 绑定 Apple Music 和歌词服务
+    private func setupBindings() {
+        // 监听 Apple Music 播放信息变化
+        appleMusicManager.$currentTrack
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] track in
+                self?.handleTrackChange(track)
+            }
+            .store(in: &cancellables)
+        
+        // 监听 Apple Music 运行状态
+        appleMusicManager.$isAppleMusicRunning
+            .receive(on: DispatchQueue.main)
+            .assign(to: &$isAppleMusicRunning)
+        
+        // 监听歌词变化
+        lyricsService.$syncedLyrics
+            .receive(on: DispatchQueue.main)
+            .map { syncedLines in
+                // 转换为 LyricLine 格式
+                syncedLines.map { line in
+                    LyricLine(text: line.text, timestamp: line.timestamp)
+                }
+            }
+            .assign(to: &$lyrics)
+        
+        // 监听歌词来源
+        lyricsService.$lyricsSource
+            .receive(on: DispatchQueue.main)
+            .map { source in
+                switch source {
+                case .vmyApi: return "维梦API"
+                case .kugouApi: return "酷狗音乐"
+                case .lrclib: return "LRCLIB"
+                case .none: return ""
+                }
+            }
+            .assign(to: &$lyricsSource)
+        
+        // 监听歌词错误
+        lyricsService.$errorMessage
+            .receive(on: DispatchQueue.main)
+            .map { $0 != nil }
+            .assign(to: &$lyricsNotFound)
+    }
+    
+    // MARK: - 启动定时更新
+    private func startUpdateTimer() {
+        // 每 500ms 更新一次歌词位置
+        updateTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            self?.updateCurrentLyricIndex()
+        }
+    }
+    
+    // MARK: - 处理歌曲变化
+    private func handleTrackChange(_ track: AppleMusicTrack?) {
+        guard let track = track else {
+            // 没有播放
+            currentSongTitle = "等待播放..."
+            currentArtist = "Apple Music"
+            currentAlbum = ""
+            artwork = nil
+            isPlaying = false
+            lyrics = []
+            lastTrackName = ""
+            return
+        }
+        
+        // 更新基本信息
+        currentSongTitle = track.name
+        currentArtist = track.artist
+        currentAlbum = track.album
+        artwork = track.artwork
+        isPlaying = track.isPlaying
+        
+        // 如果歌曲变化，获取新歌词
+        if track.name != lastTrackName {
+            lastTrackName = track.name
+            currentLyricIndex = 0
+            
+            // 获取歌词
+            lyricsService.fetchLyrics(
+                trackName: track.name,
+                artistName: track.artist,
+                albumName: track.album
+            )
+        }
+    }
+    
+    // MARK: - 更新当前歌词索引
+    private func updateCurrentLyricIndex() {
+        guard let track = appleMusicManager.currentTrack,
+              !lyrics.isEmpty,
+              track.isPlaying || track.currentPosition > 0 else {
+            return
+        }
+        
+        let position = track.currentPosition
+        
+        // 找到当前应该显示的歌词
+        var newIndex = 0
+        for (index, line) in lyrics.enumerated() {
+            if line.timestamp <= position {
+                newIndex = index
+            } else {
+                break
+            }
+        }
+        
+        // 只有变化时才更新（避免不必要的重绘）
+        if newIndex != currentLyricIndex {
+            currentLyricIndex = newIndex
+        }
+    }
+    
+    // MARK: - 播放控制
+    func togglePlayPause() {
+        appleMusicManager.playPause()
+    }
+    
+    func nextTrack() {
+        appleMusicManager.nextTrack()
+    }
+    
+    func previousTrack() {
+        appleMusicManager.previousTrack()
+    }
+    
+    // MARK: - 获取当前歌词文本
+    var currentLyricText: String {
+        if lyrics.isEmpty {
+            return lyricsNotFound ? "未找到歌词" : "等待歌词..."
+        }
+        
+        guard currentLyricIndex < lyrics.count else {
+            return "..."
+        }
+        
+        return lyrics[currentLyricIndex].text
+    }
+}
