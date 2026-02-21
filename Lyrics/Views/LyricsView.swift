@@ -27,7 +27,7 @@ struct LyricsView: View {
             HStack(spacing: 12) {
                 // 专辑封面
                 albumCover
-                    .frame(width: 44, height: 44)
+                    .frame(width: AppConstants.UI.artworkSize, height: AppConstants.UI.artworkSize)
                 
                 // 歌曲信息和歌词
                 VStack(alignment: .leading, spacing: 2) {
@@ -47,10 +47,10 @@ struct LyricsView: View {
             GeometryReader { geometry in
                 Color.clear.onAppear {
                     // 计算歌词可用宽度：总宽度 - 封面 - padding - 按钮
-                    availableWidth = geometry.size.width - 44 - 12 - 32 - 100
+                    availableWidth = geometry.size.width - AppConstants.UI.artworkSize - 12 - 32 - 100
                 }
                 .onChange(of: geometry.size.width) { _, newWidth in
-                    availableWidth = newWidth - 44 - 12 - 32 - 100
+                    availableWidth = newWidth - AppConstants.UI.artworkSize - 12 - 32 - 100
                 }
             }
         )
@@ -210,10 +210,17 @@ struct ControlButton: View {
     let action: () -> Void
     
     @State private var isHovered = false
+    @State private var isProcessing = false
     
     var body: some View {
         Button(action: {
+            guard !isProcessing else { return }
+            isProcessing = true
             action()
+            // 防抖延迟
+            DispatchQueue.main.asyncAfter(deadline: .now() + AppConstants.Debounce.controlDebounceInterval) {
+                isProcessing = false
+            }
         }) {
             Image(systemName: iconName)
                 .font(.system(size: size, weight: weight))
@@ -221,8 +228,9 @@ struct ControlButton: View {
                 .scaleEffect(isHovered ? 1.1 : 1.0)
         }
         .buttonStyle(.plain)
+        .disabled(isProcessing)
         .onHover { hovering in
-            withAnimation(.easeInOut(duration: 0.1)) {
+            withAnimation(.easeInOut(duration: AppConstants.Animation.fastDuration)) {
                 isHovered = hovering
             }
         }
@@ -281,6 +289,5 @@ struct PlayPauseButton: View {
 
 #Preview {
     LyricsView()
-        .frame(width: 420, height: 68)
-        .background(Color.blue.opacity(0.3))
+                    .frame(width: AppConstants.UI.defaultWindowWidth, height: AppConstants.UI.defaultWindowHeight)        .background(Color.blue.opacity(0.3))
 }

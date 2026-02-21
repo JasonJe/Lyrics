@@ -35,8 +35,8 @@ class AppleMusicManager: ObservableObject {
     private func startPolling() {
         // 立即获取一次
         fetchNowPlaying()
-        // 每秒更新一次播放状态
-        timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+        // 定时更新播放状态
+        timer = Timer.scheduledTimer(withTimeInterval: AppConstants.Music.pollingInterval, repeats: true) { [weak self] _ in
             self?.fetchNowPlaying()
         }
     }
@@ -66,11 +66,27 @@ class AppleMusicManager: ObservableObject {
                 set playerPos to player position
                 set playerState to player state as string
                 
-                -- 获取封面
+                -- 获取封面（尝试多种方式）
+                set artworkData to ""
                 try
+                    -- 方式1: 直接获取第一个封面
                     set artworkData to data of artwork 1 of current track
                 on error
-                    set artworkData to ""
+                    try
+                        -- 方式2: 获取原始格式的封面数据
+                        set artworkData to raw data of artwork 1 of current track
+                    on error
+                        try
+                            -- 方式3: 获取所有封面，选择第一个
+                            set allArtworks to artworks of current track
+                            if (count of allArtworks) > 0 then
+                                set artworkData to data of item 1 of allArtworks
+                            end if
+                        on error
+                            -- 无法获取封面，返回空
+                            set artworkData to ""
+                        end try
+                    end try
                 end try
                 
                 return {trackName, trackArtist, trackAlbum, trackDuration, playerPos, playerState, artworkData}
@@ -80,13 +96,15 @@ class AppleMusicManager: ObservableObject {
         end tell
         """
         
-        let result = runAppleScriptWithTimeout(script, timeout: 3.0)
+        let result = runAppleScriptWithTimeout(script, timeout: AppConstants.Music.appleScriptTimeout)
         
         // 检查结果是否为列表类型 (typeList = 'list' = 0x6C697374)
         guard let resultList = result, resultList.descriptorType == DescType(bitPattern: 0x6C697374) else {
             // 检查 Music 是否在运行
             let isRunning = checkMusicRunning()
             self.isAppleMusicRunning = isRunning
+            // 不立即清空 currentTrack，保持上一个有效状态
+            // 只有在 Music 不运行时才清空
             if !isRunning {
                 self.currentTrack = nil
             }
@@ -95,10 +113,8 @@ class AppleMusicManager: ObservableObject {
         
         // 检查是否是错误响应
         if resultList.atIndex(1)?.stringValue == "ERROR" {
-            let errorMsg = resultList.atIndex(2)?.stringValue ?? "Unknown error"
-            print("🔴 AppleScript error: \(errorMsg)")
-            self.isAppleMusicRunning = false
-            self.currentTrack = nil
+            // 切换歌曲时的瞬时错误，不清空当前曲目，保持上一个有效状态
+            self.isAppleMusicRunning = true
             return
         }
         
@@ -148,7 +164,7 @@ class AppleMusicManager: ObservableObject {
         end tell
         """
         
-        guard let result = runAppleScriptWithTimeout(script, timeout: 2.0),
+        guard let result = runAppleScriptWithTimeout(script, timeout: AppConstants.Music.appleScriptShortTimeout),
               result.booleanValue == true else {
             return false
         }
@@ -185,19 +201,19 @@ class AppleMusicManager: ObservableObject {
     // MARK: - 播放控制
     func playPause() {
         Task.detached {
-            _ = self.runAppleScriptWithTimeout("tell application \"Music\" to playpause", timeout: 2.0)
+            _ = self.runAppleScriptWithTimeout("tell application \"Music\" to playpause", timeout: AppConstants.Music.appleScriptShortTimeout)
         }
     }
     
     func nextTrack() {
         Task.detached {
-            _ = self.runAppleScriptWithTimeout("tell application \"Music\" to next track", timeout: 2.0)
+            _ = self.runAppleScriptWithTimeout("tell application \"Music\" to next track", timeout: AppConstants.Music.appleScriptShortTimeout)
         }
     }
     
     func previousTrack() {
         Task.detached {
-            _ = self.runAppleScriptWithTimeout("tell application \"Music\" to previous track", timeout: 2.0)
+            _ = self.runAppleScriptWithTimeout("tell application \"Music\" to previous track", timeout: AppConstants.Music.appleScriptShortTimeout)
         }
     }
 }

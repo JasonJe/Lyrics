@@ -68,6 +68,7 @@ class MusicManager: ObservableObject {
             .receive(on: DispatchQueue.main)
             .map { source in
                 switch source {
+                case .appleMusic: return "Apple Music"
                 case .vmyApi: return "维梦API"
                 case .kugouApi: return "酷狗音乐"
                 case .lrclib: return "LRCLIB"
@@ -85,8 +86,8 @@ class MusicManager: ObservableObject {
     
     // MARK: - 启动定时更新
     private func startUpdateTimer() {
-        // 每 500ms 更新一次歌词位置
-        updateTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+        // 定时更新歌词位置
+        updateTimer = Timer.scheduledTimer(withTimeInterval: AppConstants.Music.lyricsUpdateInterval, repeats: true) { [weak self] _ in
             self?.updateCurrentLyricIndex()
         }
     }

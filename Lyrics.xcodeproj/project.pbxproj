@@ -15,6 +15,7 @@
 		A11111110000000000000008 /* AppleMusicManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12222220000000000000008 /* AppleMusicManager.swift */; };
 		A11111110000000000000009 /* LyricsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12222220000000000000009 /* LyricsService.swift */; };
 		A11111110000000000000010 /* ChineseConverter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12222220000000000000010 /* ChineseConverter.swift */; };
+		A11111110000000000000027 /* AppConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12222220000000000000027 /* AppConstants.swift */; };
 		A11111110000000000000011 /* HKVariants.ocd2 in Resources */ = {isa = PBXBuildFile; fileRef = A19999990000000000000001 /* HKVariants.ocd2 */; };
 		A11111110000000000000012 /* HKVariantsRev.ocd2 in Resources */ = {isa = PBXBuildFile; fileRef = A19999990000000000000002 /* HKVariantsRev.ocd2 */; };
 		A11111110000000000000013 /* HKVariantsRevPhrases.ocd2 in Resources */ = {isa = PBXBuildFile; fileRef = A19999990000000000000003 /* HKVariantsRevPhrases.ocd2 */; };
@@ -60,6 +61,7 @@
 		A12222220000000000000008 /* AppleMusicManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleMusicManager.swift; sourceTree = "<group>"; };
 		A12222220000000000000009 /* LyricsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsService.swift; sourceTree = "<group>"; };
 		A12222220000000000000010 /* ChineseConverter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChineseConverter.swift; sourceTree = "<group>"; };
+		A12222220000000000000027 /* AppConstants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConstants.swift; sourceTree = "<group>"; };
 		A19999990000000000000001 /* HKVariants.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = HKVariants.ocd2; sourceTree = "<group>"; };
 		A19999990000000000000002 /* HKVariantsRev.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = HKVariantsRev.ocd2; sourceTree = "<group>"; };
 		A19999990000000000000003 /* HKVariantsRevPhrases.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = HKVariantsRevPhrases.ocd2; sourceTree = "<group>"; };
@@ -126,6 +128,7 @@
 				A12222220000000000000002 /* MusicManager.swift */,
 				A12222220000000000000008 /* AppleMusicManager.swift */,
 				A12222220000000000000009 /* LyricsService.swift */,
+				A12222220000000000000027 /* AppConstants.swift */,
 			);
 			path = Managers;
 			sourceTree = "<group>";
@@ -269,6 +272,7 @@
 				A11111110000000000000008 /* AppleMusicManager.swift in Sources */,
 				A11111110000000000000009 /* LyricsService.swift in Sources */,
 				A11111110000000000000010 /* ChineseConverter.swift in Sources */,
+				A11111110000000000000027 /* AppConstants.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

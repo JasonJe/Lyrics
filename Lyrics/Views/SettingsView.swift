@@ -5,6 +5,7 @@ import ServiceManagement
 enum LyricsFontOption: String, CaseIterable {
     case simplified = "简体"
     case traditional = "繁体"
+    case original = "原始"
 }
 
 // MARK: - 显示模式选项
@@ -29,6 +30,11 @@ struct SettingsView: View {
     @AppStorage("lyricsFontOption") private var lyricsFontOption: String = LyricsFontOption.simplified.rawValue
     @AppStorage("displayMode") private var displayMode: String = DisplayMode.floating.rawValue
     
+    // Apple Music API 配置
+    @AppStorage("appleMusicBearerToken") private var appleMusicBearerToken: String = ""
+    @AppStorage("appleMusicMediaUserToken") private var appleMusicMediaUserToken: String = ""
+    @AppStorage("appleMusicStorefront") private var appleMusicStorefront: String = "cn"
+    
     // 歌词服务（用于缓存管理）
     @EnvironmentObject var musicManager: MusicManager
     
@@ -46,6 +52,7 @@ struct SettingsView: View {
     @State private var cacheCount: Int = 0
     @State private var showClearCacheAlert: Bool = false
     @State private var cachePathDisplay: String = ""
+    @State private var showAppleMusicConfig: Bool = false
     
     var body: some View {
         VStack(spacing: 0) {
@@ -55,7 +62,7 @@ struct SettingsView: View {
             // 底部版本信息
             footerView
         }
-        .frame(width: 360, height: 420)
+        .frame(width: 360, height: 480)
         .background(Color(NSColor.windowBackgroundColor))
         .onAppear {
             // 根据保存的字体大小设置选中索引
@@ -183,6 +190,95 @@ struct SettingsView: View {
             Divider()
                 .padding(.horizontal, -20)
             
+            // MARK: - Apple Music API 配置
+            VStack(alignment: .leading, spacing: 8) {
+                Button(action: {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        showAppleMusicConfig.toggle()
+                    }
+                }) {
+                    HStack {
+                        Text("Apple Music API")
+                            .font(.system(size: 13))
+                            .foregroundColor(.primary)
+                        
+                        Spacer()
+                        
+                        HStack(spacing: 4) {
+                            if !appleMusicBearerToken.isEmpty && !appleMusicMediaUserToken.isEmpty {
+                                Circle()
+                                    .fill(Color.green)
+                                    .frame(width: 6, height: 6)
+                                Text("已配置")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.green)
+                            } else {
+                                Text("未配置")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                            }
+                            
+                            Image(systemName: showAppleMusicConfig ? "chevron.up" : "chevron.down")
+                                .font(.system(size: 10))
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+                
+                if showAppleMusicConfig {
+                    VStack(alignment: .leading, spacing: 8) {
+                        // Bearer Token
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Bearer Token")
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                            TextField("输入 Bearer Token", text: $appleMusicBearerToken, axis: .vertical)
+                                .textFieldStyle(.roundedBorder)
+                                .font(.system(size: 10))
+                                .lineLimit(1...3)
+                        }
+                        
+                        // Media User Token
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Media User Token")
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                            TextField("输入 Media User Token", text: $appleMusicMediaUserToken, axis: .vertical)
+                                .textFieldStyle(.roundedBorder)
+                                .font(.system(size: 10))
+                                .lineLimit(1...3)
+                        }
+                        
+                        // Storefront
+                        HStack {
+                            Text("地区")
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                            
+                            Picker("", selection: $appleMusicStorefront) {
+                                Text("中国").tag("cn")
+                                Text("美国").tag("us")
+                                Text("日本").tag("jp")
+                                Text("香港").tag("hk")
+                                Text("台湾").tag("tw")
+                            }
+                            .pickerStyle(.menu)
+                            .frame(width: 80)
+                        }
+                        
+                        Text("配置后优先使用 Apple Music 官方 API 获取歌词")
+                            .font(.system(size: 10))
+                            .foregroundColor(.secondary)
+                    }
+                    .padding(.leading, 8)
+                    .padding(.top, 4)
+                }
+            }
+            
+            Divider()
+                .padding(.horizontal, -20)
+            
             // MARK: - 缓存管理
             VStack(alignment: .leading, spacing: 8) {
                 settingRow(title: "歌词缓存") {
@@ -259,11 +355,6 @@ struct SettingsView: View {
             Spacer()
             content()
         }
-    }
-    
-    // MARK: - 关闭窗口
-    private func closeWindow() {
-        NSApplication.shared.keyWindow?.close()
     }
     
     // MARK: - 设置登录启动

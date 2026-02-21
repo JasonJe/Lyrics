@@ -16,6 +16,7 @@ struct SyncedLyricLine: Identifiable, Hashable, Codable, Sendable {
 
 /// 歌词来源
 enum LyricsSource: String, Sendable {
+    case appleMusic = "AppleMusic"
     case vmyApi = "维梦API"
     case kugouApi = "酷狗音乐"
     case lrclib = "LRCLIB"
@@ -28,10 +29,9 @@ struct CachedLyrics: Codable {
     let source: String
     let cacheTime: Date
     
-    /// 检查缓存是否过期（90天）
+    /// 检查缓存是否过期
     var isExpired: Bool {
-        let expirationInterval: TimeInterval = 90 * 24 * 60 * 60  // 90天的秒数
-        return Date().timeIntervalSince(cacheTime) > expirationInterval
+        return Date().timeIntervalSince(cacheTime) > AppConstants.Cache.expirationInterval
     }
 }
 
@@ -46,6 +46,27 @@ class LyricsService: ObservableObject {
     
     // 缓存过期天数
     private let cacheExpirationDays = 90
+    
+    // MARK: - 复用 URLSession
+    /// 普通 API 请求的 Session
+    private let urlSession: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = 15
+        config.timeoutIntervalForResource = 30
+        return URLSession(configuration: config)
+    }()
+    
+    /// Apple Music API 专用 Session（无缓存、无 Cookie）
+    private let appleMusicSession: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        config.urlCache = nil
+        config.httpCookieAcceptPolicy = .never
+        config.httpShouldSetCookies = false
+        config.timeoutIntervalForRequest = 15
+        config.timeoutIntervalForResource = 30
+        return URLSession(configuration: config)
+    }()
     
     // MARK: - 根据歌曲信息搜索歌词
     func fetchLyrics(trackName: String, artistName: String, albumName: String? = nil) {
@@ -76,6 +97,26 @@ class LyricsService: ObservableObject {
             
             // 检查任务是否已被取消
             if Task.isCancelled { return }
+            
+            // 0. 如果配置了 Apple Music API，优先使用
+            let bearerToken = (UserDefaults.standard.string(forKey: "appleMusicBearerToken") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let mediaUserToken = (UserDefaults.standard.string(forKey: "appleMusicMediaUserToken") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let storefront = (UserDefaults.standard.string(forKey: "appleMusicStorefront") ?? "cn").trimmingCharacters(in: .whitespacesAndNewlines)
+            
+            if !bearerToken.isEmpty && !mediaUserToken.isEmpty {
+                print("🍎 Trying Apple Music API...")
+                if let result = await self.fetchFromAppleMusicBackground(
+                    trackName: trackName,
+                    artistName: artistName,
+                    bearerToken: bearerToken,
+                    mediaUserToken: mediaUserToken,
+                    storefront: storefront
+                ) {
+                    if Task.isCancelled { return }
+                    await self.updateLyrics(result: result, cacheKey: cacheKey, trackName: trackName, artistName: artistName)
+                    return
+                }
+            }
 
             // 1. 先尝试 LRCLIB 精确匹配
             print("🎤 Trying LRCLIB exact match...")
@@ -127,6 +168,379 @@ class LyricsService: ObservableObject {
     private struct LyricsResult: Sendable {
         let lyrics: [SyncedLyricLine]
         let source: LyricsSource
+    }
+    
+    // MARK: - Apple Music API
+    private func fetchFromAppleMusicBackground(
+        trackName: String,
+        artistName: String,
+        bearerToken: String,
+        mediaUserToken: String,
+        storefront: String
+    ) async -> LyricsResult? {
+        print("🍎 Apple Music API: Searching for \(trackName) - \(artistName)")
+        
+        // 1. 搜索歌曲获取 song_id
+        guard let songId = await searchAppleMusicSong(
+            trackName: trackName,
+            artistName: artistName,
+            bearerToken: bearerToken,
+            mediaUserToken: mediaUserToken,
+            storefront: storefront
+        ) else {
+            print("🔴 Apple Music API: Song not found")
+            return nil
+        }
+        
+        print("🍎 Apple Music API: Found song ID: \(songId)")
+        
+        // 2. 获取歌词
+        guard let ttml = await fetchAppleMusicLyrics(
+            songId: songId,
+            bearerToken: bearerToken,
+            mediaUserToken: mediaUserToken,
+            storefront: storefront
+        ) else {
+            print("🔴 Apple Music API: No lyrics found")
+            return nil
+        }
+        
+        // 3. 解析 TTML
+        let lyrics = parseTTML(ttml)
+        if lyrics.isEmpty {
+            print("🔴 Apple Music API: Failed to parse TTML")
+            return nil
+        }
+        
+        print("🟢 Apple Music API: Found \(lyrics.count) lyrics lines")
+        return LyricsResult(lyrics: lyrics, source: .appleMusic)
+    }
+    
+    private func searchAppleMusicSong(
+        trackName: String,
+        artistName: String,
+        bearerToken: String,
+        mediaUserToken: String,
+        storefront: String
+    ) async -> String? {
+        let query = "\(trackName) \(artistName)"
+        guard let encodedQuery = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
+            return nil
+        }
+        
+        let urlString = "https://amp-api.music.apple.com/v1/catalog/\(storefront)/search?term=\(encodedQuery)&types=songs&limit=5"
+        guard let url = URL(string: urlString) else { return nil }
+        
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.setValue("Bearer \(bearerToken)", forHTTPHeaderField: "Authorization")
+        request.setValue(mediaUserToken, forHTTPHeaderField: "media-user-token")
+        request.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36", forHTTPHeaderField: "User-Agent")
+        request.setValue("https://music.apple.com", forHTTPHeaderField: "Origin")
+        request.setValue("*/*", forHTTPHeaderField: "Accept")
+        request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        
+        do {
+            let (data, response) = try await appleMusicSession.data(for: request)
+            
+            guard let httpResponse = response as? HTTPURLResponse else { return nil }
+            
+            if httpResponse.statusCode == 401 {
+                print("🔴 Apple Music API: Authentication failed (401)")
+                return nil
+            }
+            
+            guard httpResponse.statusCode == 200 else {
+                print("🔴 Apple Music API: Search failed with status \(httpResponse.statusCode)")
+                return nil
+            }
+            
+            guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let results = json["results"] as? [String: Any],
+                  let songs = results["songs"] as? [String: Any],
+                  let data = songs["data"] as? [[String: Any]],
+                  !data.isEmpty else {
+                return nil
+            }
+            
+            // 查找最匹配的歌曲（优先匹配歌曲名+歌手名）
+            var bestMatch: (id: String, score: Int)? = nil
+            
+            for song in data {
+                guard let attrs = song["attributes"] as? [String: Any],
+                      let songName = attrs["name"] as? String,
+                      let songArtist = attrs["artistName"] as? String else {
+                    continue
+                }
+                
+                let songNameLower = songName.lowercased()
+                let songArtistLower = songArtist.lowercased()
+                let trackNameLower = trackName.lowercased()
+                let artistNameLower = artistName.lowercased()
+                
+                var score = 0
+                
+                // 完全匹配歌曲名
+                if songNameLower == trackNameLower {
+                    score += 100
+                } else if songNameLower.contains(trackNameLower) || trackNameLower.contains(songNameLower) {
+                    score += 50
+                }
+                
+                // 完全匹配歌手名
+                if songArtistLower == artistNameLower {
+                    score += 100
+                } else if songArtistLower.contains(artistNameLower) || artistNameLower.contains(songArtistLower) {
+                    score += 50
+                }
+                
+                // 更新最佳匹配
+                if score > (bestMatch?.score ?? 0) {
+                    bestMatch = (song["id"] as? String ?? "", score)
+                }
+            }
+            
+            // 返回最佳匹配（得分 >= 100 才算有效）
+            if let match = bestMatch, match.score >= 100 {
+                print("🍎 Apple Music API: Best match score: \(match.score)")
+                return match.id
+            }
+            
+            // 如果没有好的匹配，返回第一个结果
+            return data.first?["id"] as? String
+            
+        } catch {
+            print("🔴 Apple Music API: Search error - \(error.localizedDescription)")
+            return nil
+        }
+    }
+    
+    private func fetchAppleMusicLyrics(
+        songId: String,
+        bearerToken: String,
+        mediaUserToken: String,
+        storefront: String
+    ) async -> String? {
+        // 添加本地化参数以提高歌词获取成功率
+        let urlString = "https://amp-api.music.apple.com/v1/catalog/\(storefront)/songs/\(songId)/syllable-lyrics?l%5Blyrics%5D=zh-hans-cn&l%5Bscript%5D=zh-Hans&extend=ttmlLocalizations"
+        guard let url = URL(string: urlString) else { return nil }
+        
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.setValue("Bearer \(bearerToken)", forHTTPHeaderField: "Authorization")
+        request.setValue(mediaUserToken, forHTTPHeaderField: "media-user-token")
+        request.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36", forHTTPHeaderField: "User-Agent")
+        request.setValue("https://music.apple.com", forHTTPHeaderField: "Origin")
+        request.setValue("*/*", forHTTPHeaderField: "Accept")
+        request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        
+        do {
+            let (data, response) = try await appleMusicSession.data(for: request)
+            
+            guard let httpResponse = response as? HTTPURLResponse else { return nil }
+            
+            if httpResponse.statusCode == 404 {
+                print("🔴 Apple Music API: No syllable lyrics available (404)")
+                return nil
+            }
+            
+            if httpResponse.statusCode == 401 {
+                print("🔴 Apple Music API: Authentication failed (401)")
+                return nil
+            }
+            
+            guard httpResponse.statusCode == 200 else {
+                print("🔴 Apple Music API: Lyrics fetch failed with status \(httpResponse.statusCode)")
+                return nil
+            }
+            
+            // 解析响应，支持两种格式
+            guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let dataArray = json["data"] as? [[String: Any]],
+                  let firstData = dataArray.first,
+                  let attrs = firstData["attributes"] as? [String: Any] else {
+                return nil
+            }
+            
+            // 尝试获取 TTML，优先使用 ttmlLocalizations
+            var ttml: String? = nil
+            
+            // ttmlLocalizations 可能是字符串（直接包含 TTML）
+            if let localizedTtml = attrs["ttmlLocalizations"] as? String, !localizedTtml.isEmpty {
+                ttml = localizedTtml
+            }
+            
+            // 回退到直接的 ttml 字段
+            if ttml == nil {
+                ttml = attrs["ttml"] as? String
+            }
+            
+            return ttml
+            
+        } catch {
+            print("🔴 Apple Music API: Lyrics fetch error - \(error.localizedDescription)")
+            return nil
+        }
+    }
+    
+    private func parseTTML(_ ttml: String) -> [SyncedLyricLine] {
+        var lines: [SyncedLyricLine] = []
+        
+        // 检查是否有内嵌的简体中文翻译
+        var workingTtml = ttml
+        if ttml.contains("<translation") && ttml.contains("zh-Hans") {
+            // 尝试提取简体中文翻译
+            // 格式: <translation type="replacement" xml:lang="zh-Hans">...</translation>
+            let translationPattern = #"<translation[^>]*xml:lang="zh-Hans"[^>]*>(.*?)</translation>"#
+            if let translationRegex = try? NSRegularExpression(pattern: translationPattern, options: [.dotMatchesLineSeparators]),
+               let match = translationRegex.firstMatch(in: ttml, range: NSRange(ttml.startIndex..., in: ttml)),
+               let translationRange = Range(match.range(at: 1), in: ttml) {
+                // 找到简体中文翻译，需要将其应用到原始歌词
+                // 翻译格式: <text for="L1"><span>简体</span>...</text>
+                let translationContent = String(ttml[translationRange])
+                workingTtml = applyTranslations(to: ttml, translations: translationContent)
+            }
+        }
+        
+        // 检测 timing 类型：Word-level 有 span 标签，Line-level 没有
+        let isWordLevel = workingTtml.contains("itunes:timing=\"Word\"")
+        
+        // Apple Music TTML 有两种格式:
+        // 1. Line-level timing: <p begin="10.108" end="15.160">歌詞文字</p>
+        // 2. Word-level timing: <p begin="23.406" end="26.344"><span begin="23.406">世界太細</span>...</p>
+        
+        // 匹配 <p> 标签及其内容
+        let pPattern = #"<p\s+begin="([0-9.:]+)"[^>]*>(.*?)</p>"#
+        
+        guard let pRegex = try? NSRegularExpression(pattern: pPattern, options: [.dotMatchesLineSeparators]) else {
+            return lines
+        }
+        
+        let ttmlRange = NSRange(workingTtml.startIndex..., in: workingTtml)
+        let pMatches = pRegex.matches(in: workingTtml, range: ttmlRange)
+        
+        for pMatch in pMatches {
+            guard let timeRange = Range(pMatch.range(at: 1), in: workingTtml),
+                  let contentRange = Range(pMatch.range(at: 2), in: workingTtml) else {
+                continue
+            }
+            
+            let timeString = String(workingTtml[timeRange])
+            let pContent = String(workingTtml[contentRange])
+            
+            var lineText = ""
+            
+            if isWordLevel {
+                // Word-level timing: 移除 span 标签，保留文本和标签之间的空格
+                // 例如: <span>You</span> <span>hold</span> -> You hold
+                lineText = pContent
+                    .replacingOccurrences(of: #"<span[^>]*>"#, with: "", options: .regularExpression)
+                    .replacingOccurrences(of: #"</span>"#, with: "", options: .regularExpression)
+                    .replacingOccurrences(of: #"<ttm:role[^>]*>"#, with: "", options: .regularExpression)
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+            } else {
+                // Line-level timing: 直接提取文本内容，移除嵌套标签
+                lineText = pContent
+                    // 移除所有嵌套标签（如 <span>, <ttm:role> 等）
+                    .replacingOccurrences(of: #"<[^>]+>"#, with: "", options: .regularExpression)
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            
+            // 清理文本
+            lineText = lineText
+                .replacingOccurrences(of: "\n", with: "")
+                .replacingOccurrences(of: "\t", with: "")
+                .trimmingCharacters(in: .whitespaces)
+            
+            if !lineText.isEmpty {
+                let timestamp = parseTTMLTime(timeString)
+                lines.append(SyncedLyricLine(text: lineText, timestamp: timestamp))
+            }
+        }
+        
+        return lines.sorted { $0.timestamp < $1.timestamp }
+    }
+    
+    private func parseTTMLTime(_ timeString: String) -> TimeInterval {
+        // TTML 时间格式: "1:23.456" 或 "83.456s" 或 "1:23:45.456"
+        let time = timeString.replacingOccurrences(of: "s", with: "")
+        
+        // 处理 "1:23.456" 格式 (分:秒.毫秒)
+        if time.contains(":") {
+            let parts = time.components(separatedBy: ":")
+            if parts.count == 2 {
+                let minutes = Double(parts[0]) ?? 0
+                let seconds = Double(parts[1]) ?? 0
+                return minutes * 60 + seconds
+            } else if parts.count == 3 {
+                let hours = Double(parts[0]) ?? 0
+                let minutes = Double(parts[1]) ?? 0
+                let seconds = Double(parts[2]) ?? 0
+                return hours * 3600 + minutes * 60 + seconds
+            }
+        }
+        
+        // 处理 "83.456" 格式 (秒.毫秒)
+        return Double(time) ?? 0
+    }
+    
+    /// 将内嵌的简体中文翻译应用到原始歌词
+    private func applyTranslations(to ttml: String, translations: String) -> String {
+        // 翻译格式: <text for="L1"><span>简体歌词</span>...</text>
+        // 原始格式: <p xml:id="L1" begin="..." end="...">原文</p>
+        
+        // 提取所有翻译映射
+        var translationMap: [String: String] = [:]
+        let textPattern = #"<text\s+for="([^"]+)"[^>]*>(.*?)</text>"#
+        
+        guard let textRegex = try? NSRegularExpression(pattern: textPattern, options: [.dotMatchesLineSeparators]) else {
+            return ttml
+        }
+        
+        let transRange = NSRange(translations.startIndex..., in: translations)
+        let textMatches = textRegex.matches(in: translations, range: transRange)
+        
+        for match in textMatches {
+            guard let idRange = Range(match.range(at: 1), in: translations),
+                  let contentRange = Range(match.range(at: 2), in: translations) else {
+                continue
+            }
+            
+            let lineId = String(translations[idRange])
+            var content = String(translations[contentRange])
+            
+            // 移除 span 标签，只保留文本
+            content = content
+                .replacingOccurrences(of: #"<span[^>]*>"#, with: "", options: .regularExpression)
+                .replacingOccurrences(of: "</span>", with: "")
+                .replacingOccurrences(of: "\n", with: "")
+                .trimmingCharacters(in: .whitespaces)
+            
+            if !content.isEmpty {
+                translationMap[lineId] = content
+            }
+        }
+        
+        // 替换原始歌词中的文本
+        var result = ttml
+        for (lineId, translatedText) in translationMap {
+            // 查找并替换对应的 <p> 标签内容
+            // 匹配 <p xml:id="L1" ...>原始文本</p>
+            let pPattern = #"<p\s+xml:id="\#(lineId)"([^>]*)>.*?</p>"#
+            if let pRegex = try? NSRegularExpression(pattern: pPattern, options: [.dotMatchesLineSeparators]) {
+                let resultRange = NSRange(result.startIndex..., in: result)
+                if let pMatch = pRegex.firstMatch(in: result, range: resultRange) {
+                    if let fullMatchRange = Range(pMatch.range(at: 0), in: result),
+                       let attrRange = Range(pMatch.range(at: 1), in: result) {
+                        let attrs = String(result[attrRange])
+                        let newP = "<p xml:id=\"\(lineId)\"\(attrs)>\(translatedText)</p>"
+                        result = result.replacingCharacters(in: fullMatchRange, with: newP)
+                    }
+                }
+            }
+        }
+        
+        return result
     }
     
     private func fetchFromLRCLIBBackground(trackName: String, artistName: String, albumName: String?) async -> LyricsResult? {

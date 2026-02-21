@@ -7,53 +7,12 @@ import Foundation
 import OpenCC
 #endif
 
-/// 中文简繁转换器
-/// 使用 SwiftyOpenCC 进行转换
-enum ChineseTextConverter {
-    
-    // MARK: - SwiftyOpenCC 转换器
-    
-    /// 简体转繁体转换器
-    private static var openCCToTraditional: Any? = nil
-    
-    /// 繁体转简体转换器
-    private static var openCCToSimplified: Any? = nil
-    
-    /// 是否使用 OpenCC
-    private static var useOpenCC = false
-    
-    /// 初始化 OpenCC 转换器
-    private static func initializeOpenCC() {
-        #if canImport(OpenCC)
-        if useOpenCC { return } // 已经初始化过
-        
-        do {
-            // 尝试创建繁体转换器
-            let tradConverter = try ChineseConverter(options: [.traditionalize])
-            openCCToTraditional = tradConverter
-            print("✅ OpenCC traditional converter initialized")
-            
-            // 尝试创建简体转换器
-            let simpConverter = try ChineseConverter(options: [.simplify])
-            openCCToSimplified = simpConverter
-            print("✅ OpenCC simplified converter initialized")
-            
-            // 标记为使用 OpenCC
-            useOpenCC = true
-            print("✅ SwiftyOpenCC is available")
-        } catch {
-            print("⚠️ OpenCC initialization failed: \(error.localizedDescription)")
-            print("⚠️ Using character mapping fallback")
-        }
-        #else
-        print("⚠️ OpenCC module not available, using character mapping")
-        #endif
-    }
-    
-    // MARK: - 字符映射表兜底方案
-    
-    /// 简体转繁体映射表（常用汉字）
-    private static let simplifiedToTraditionalMap: [Character: Character] = [
+// MARK: - 字符映射表
+
+/// 字符映射表（独立存储，无状态）
+enum ChineseConverterMapping {
+    /// 简体转繁体映射表
+    static let simplifiedToTraditional: [Character: Character] = [
         "爱": "愛", "碍": "礙", "奥": "奧", "罢": "罷", "摆": "擺", "办": "辦", "帮": "幫",
         "宝": "寶", "报": "報", "贝": "貝", "毕": "畢", "边": "邊", "变": "變", "标": "標",
         "别": "別", "宾": "賓", "并": "並", "参": "參", "仓": "倉", "层": "層", "产": "產",
@@ -176,61 +135,100 @@ enum ChineseTextConverter {
         "打": "打", "按": "按", "靠": "靠",
     ]
     
-    /// 繁体转简体映射表（常用汉字）
-    private static let traditionalToSimplifiedMap: [Character: Character] = {
+    /// 繁体转简体映射表（自动生成）
+    static let traditionalToSimplified: [Character: Character] = {
         var map: [Character: Character] = [:]
-        for (simplified, traditional) in simplifiedToTraditionalMap {
+        for (simplified, traditional) in simplifiedToTraditional {
             map[traditional] = simplified
         }
         return map
     }()
+}
+
+// MARK: - 线程安全的中文转换器（使用 Actor）
+
+/// 中文简繁转换器
+/// 使用 Actor 保证线程安全，支持 OpenCC 高质量转换
+actor ChineseTextConverterActor {
     
-    // MARK: - 转换函数（字符映射兜底）
+    // MARK: - 单例
+    static let shared = ChineseTextConverterActor()
     
-    /// 使用字符映射将简体转换为繁体
-    private static func toTraditionalWithMapping(_ text: String) -> String {
-        return String(text.map { simplifiedToTraditionalMap[$0] ?? $0 })
+    // MARK: - 转换器
+    private var toTraditionalConverter: Any?
+    private var toSimplifiedConverter: Any?
+    private var isOpenCCInitialized = false
+    
+    private init() {}
+    
+    // MARK: - 初始化 OpenCC
+    private func initializeOpenCC() {
+        #if canImport(OpenCC)
+        guard !isOpenCCInitialized else { return }
+        
+        do {
+            let tradConverter = try ChineseConverter(options: [.traditionalize])
+            toTraditionalConverter = tradConverter
+            
+            let simpConverter = try ChineseConverter(options: [.simplify])
+            toSimplifiedConverter = simpConverter
+            
+            isOpenCCInitialized = true
+        } catch {
+            // OpenCC 初始化失败，将使用字符映射
+        }
+        #endif
     }
     
-    /// 使用字符映射将繁体转换为简体
-    private static func toSimplifiedWithMapping(_ text: String) -> String {
-        return String(text.map { traditionalToSimplifiedMap[$0] ?? $0 })
-    }
-    
-    // MARK: - 公开接口
-    
-    /// 将简体转换为繁体
-    static func toTraditional(_ text: String) -> String {
+    // MARK: - 转换方法
+    func toTraditional(_ text: String) -> String {
         initializeOpenCC()
         
         #if canImport(OpenCC)
-        if useOpenCC, let converter = openCCToTraditional as? ChineseConverter {
+        if let converter = toTraditionalConverter as? ChineseConverter {
             return converter.convert(text)
         }
         #endif
         
         // 使用字符映射兜底
-        return toTraditionalWithMapping(text)
+        return String(text.map { ChineseConverterMapping.simplifiedToTraditional[$0] ?? $0 })
+    }
+    
+    func toSimplified(_ text: String) -> String {
+        initializeOpenCC()
+        
+        #if canImport(OpenCC)
+        if let converter = toSimplifiedConverter as? ChineseConverter {
+            return converter.convert(text)
+        }
+        #endif
+        
+        // 使用字符映射兜底
+        return String(text.map { ChineseConverterMapping.traditionalToSimplified[$0] ?? $0 })
+    }
+}
+
+// MARK: - 同步接口（向后兼容）
+
+/// 中文简繁转换器
+/// 同步接口，使用无状态的字符映射实现
+/// 如需高质量转换，请使用 ChineseTextConverterActor.shared
+enum ChineseTextConverter {
+    
+    /// 将简体转换为繁体
+    static func toTraditional(_ text: String) -> String {
+        return String(text.map { ChineseConverterMapping.simplifiedToTraditional[$0] ?? $0 })
     }
     
     /// 将繁体转换为简体
     static func toSimplified(_ text: String) -> String {
-        initializeOpenCC()
-        
-        #if canImport(OpenCC)
-        if useOpenCC, let converter = openCCToSimplified as? ChineseConverter {
-            return converter.convert(text)
-        }
-        #endif
-        
-        // 使用字符映射兜底
-        return toSimplifiedWithMapping(text)
+        return String(text.map { ChineseConverterMapping.traditionalToSimplified[$0] ?? $0 })
     }
     
     /// 根据选项转换文本
     /// - Parameters:
     ///   - text: 原始文本
-    ///   - option: "简体" 或 "繁体"
+    ///   - option: "简体"、"繁体" 或 "原始"
     /// - Returns: 转换后的文本
     static func convert(_ text: String, to option: String) -> String {
         if option == "繁体" {
@@ -238,6 +236,7 @@ enum ChineseTextConverter {
         } else if option == "简体" {
             return toSimplified(text)
         }
+        // "原始" 或其他选项，返回原文本
         return text
     }
 }

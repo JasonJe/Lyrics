@@ -22,7 +22,7 @@ struct LyricsApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
-        .defaultSize(width: 630, height: 68)
+        .defaultSize(width: AppConstants.UI.defaultWindowWidth, height: AppConstants.UI.defaultWindowHeight)
         
         // 设置窗口
         WindowGroup(id: "settings") {
@@ -30,15 +30,15 @@ struct LyricsApp: App {
                 .environmentObject(musicManager)
         }
         .windowStyle(.titleBar)
-        .defaultSize(width: 360, height: 300)
+        .defaultSize(width: AppConstants.UI.settingsWindowWidth, height: AppConstants.UI.settingsWindowHeight)
         .windowResizability(.contentSize)
         
-        // 菜单栏模式 - 根据模式显示不同内容
+        // 菜单栏 - 始终显示
         MenuBarExtra {
             MenuBarContentView()
                 .environmentObject(musicManager)
         } label: {
-            MenuBarTitleView()
+            MenuBarLabelView()
                 .environmentObject(musicManager)
         }
         .menuBarExtraStyle(.menu)
@@ -60,31 +60,144 @@ struct WindowAccessor: NSViewRepresentable {
     func updateNSView(_ nsView: NSView, context: Context) {}
 }
 
+// MARK: - 菜单栏标签视图
+struct MenuBarLabelView: View {
+    @EnvironmentObject var musicManager: MusicManager
+    @AppStorage("displayMode") private var displayMode: String = "floating"
+    @AppStorage("lyricsFontOption") private var lyricsFontOption: String = "简体"
+    
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "music.note")
+            if displayMode == "menubar" {
+                let text = musicManager.currentLyricText.isEmpty ? musicManager.currentSongTitle : musicManager.currentLyricText
+                // 应用繁简转换
+                let convertedText = ChineseTextConverter.convert(text, to: lyricsFontOption)
+                Text(convertedText)
+                    .lineLimit(1)
+            }
+        }
+    }
+}
+
+// MARK: - 菜单栏歌词标签（使用 ObservedObject 确保正确更新）
+struct MenuBarLyricsLabel: View {
+    @ObservedObject var musicManager: MusicManager
+    @AppStorage("lyricsFontOption") private var lyricsFontOption: String = "简体"
+    
+    private let menuBarArtworkSize: CGFloat = 18
+    private let maxMenuBarWidth: CGFloat = 280
+    
+    var body: some View {
+        HStack(spacing: 6) {
+            let text = musicManager.currentLyricText
+            if musicManager.isAppleMusicRunning && !text.isEmpty && text != "等待歌词..." && text != "未找到歌词" {
+                // 有歌词时显示歌词+封面
+                let convertedText = ChineseTextConverter.convert(text, to: lyricsFontOption)
+                Text(convertedText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                
+                albumArtwork
+            } else if musicManager.isAppleMusicRunning {
+                // Apple Music 运行中但无歌词，显示歌曲名+封面
+                Text(musicManager.currentSongTitle)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                
+                albumArtwork
+            } else {
+                // Apple Music 未运行
+                Image(systemName: "music.note")
+            }
+        }
+        .frame(maxWidth: maxMenuBarWidth)
+    }
+    
+    @ViewBuilder
+    private var albumArtwork: some View {
+        if let artwork = musicManager.artwork {
+            Image(nsImage: artwork)
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+                .frame(width: menuBarArtworkSize, height: menuBarArtworkSize)
+                .cornerRadius(3)
+        } else {
+            ZStack {
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(Color.gray.opacity(0.3))
+                    .frame(width: menuBarArtworkSize, height: menuBarArtworkSize)
+                Image(systemName: "music.note")
+                    .font(.system(size: 8))
+                    .foregroundColor(.white.opacity(0.5))
+            }
+        }
+    }
+}
+
 // MARK: - 菜单栏标题视图
 struct MenuBarTitleView: View {
     @EnvironmentObject var musicManager: MusicManager
     @AppStorage("displayMode") private var displayMode: String = "floating"
     @AppStorage("lyricsFontOption") private var lyricsFontOption: String = "简体"
     
+    // 菜单栏专辑图尺寸
+    private let menuBarArtworkSize: CGFloat = 18
     // 固定菜单栏可用宽度
-    private let maxMenuBarWidth: CGFloat = 250
+    private let maxMenuBarWidth: CGFloat = 280
     
     var body: some View {
         Group {
             if displayMode == "menubar" {
-                let text = musicManager.currentLyricText
-                if text.isEmpty || text == "等待歌词..." || text == "未找到歌词" {
-                    Image(systemName: "music.note")
-                } else {
-                    // 简繁转换
-                    let convertedText = ChineseTextConverter.convert(text, to: lyricsFontOption)
-                    Text(convertedText)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                        .frame(maxWidth: maxMenuBarWidth)
+                HStack(spacing: 6) {
+                    // 歌词文本
+                    let text = musicManager.currentLyricText
+                    if musicManager.isAppleMusicRunning && !text.isEmpty && text != "等待歌词..." && text != "未找到歌词" {
+                        // 有歌词时显示歌词+封面
+                        let convertedText = ChineseTextConverter.convert(text, to: lyricsFontOption)
+                        Text(convertedText)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                        
+                        // 专辑封面
+                        albumArtwork
+                    } else if musicManager.isAppleMusicRunning {
+                        // Apple Music 运行中但无歌词，显示歌曲名+封面
+                        Text(musicManager.currentSongTitle)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                        
+                        // 专辑封面
+                        albumArtwork
+                    } else {
+                        // Apple Music 未运行
+                        Image(systemName: "music.note")
+                    }
                 }
+                .frame(maxWidth: maxMenuBarWidth)
             } else {
                 Image(systemName: "music.note")
+            }
+        }
+    }
+    
+    // MARK: - 专辑封面
+    @ViewBuilder
+    private var albumArtwork: some View {
+        if let artwork = musicManager.artwork {
+            Image(nsImage: artwork)
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+                .frame(width: menuBarArtworkSize, height: menuBarArtworkSize)
+                .cornerRadius(3)
+        } else {
+            ZStack {
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(Color.gray.opacity(0.3))
+                    .frame(width: menuBarArtworkSize, height: menuBarArtworkSize)
+                Image(systemName: "music.note")
+                    .font(.system(size: 8))
+                    .foregroundColor(.white.opacity(0.5))
             }
         }
     }
@@ -160,10 +273,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var modeObserver: NSObjectProtocol?
     private var keepOnTopObserver: NSObjectProtocol?
     
-    // 固定窗口尺寸
-    private let windowWidth: CGFloat = 630
-    private let windowHeight: CGFloat = 68
-    
     func applicationDidFinishLaunching(_ notification: Notification) {
         // 延迟设置以确保窗口已创建
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
@@ -229,7 +338,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         window.isMovableByWindowBackground = true
         
         // 禁止调整大小 - 设置相同的 minSize 和 maxSize
-        let size = NSSize(width: windowWidth, height: windowHeight)
+        let size = NSSize(width: AppConstants.UI.defaultWindowWidth, height: AppConstants.UI.defaultWindowHeight)
         window.setContentSize(size)
         window.minSize = size
         window.maxSize = size
