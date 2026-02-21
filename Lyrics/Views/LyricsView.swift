@@ -209,32 +209,20 @@ struct ControlButton: View {
     var opacity: Double = 0.8
     let action: () -> Void
     
-    @State private var isPressed = false
     @State private var isHovered = false
     
     var body: some View {
         Button(action: {
-            // 点击动画
-            withAnimation(.easeInOut(duration: 0.1)) {
-                isPressed = true
-            }
-            
-            // 延迟执行动作
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                action()
-                withAnimation(.easeInOut(duration: 0.1)) {
-                    isPressed = false
-                }
-            }
+            action()
         }) {
             Image(systemName: iconName)
                 .font(.system(size: size, weight: weight))
                 .foregroundColor(.white.opacity(isHovered ? 1.0 : opacity))
-                .scaleEffect(isPressed ? 0.8 : (isHovered ? 1.1 : 1.0))
+                .scaleEffect(isHovered ? 1.1 : 1.0)
         }
         .buttonStyle(.plain)
         .onHover { hovering in
-            withAnimation(.easeInOut(duration: 0.15)) {
+            withAnimation(.easeInOut(duration: 0.1)) {
                 isHovered = hovering
             }
         }
@@ -252,18 +240,9 @@ struct PlayPauseButton: View {
     
     var body: some View {
         Button(action: {
-            // 点击动画
-            withAnimation(.easeInOut(duration: 0.1)) {
-                isPressed = true
-            }
-            
-            // 延迟执行动作
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                action()
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) {
-                    isPressed = false
-                    currentIcon = isPlaying ? "pause.fill" : "play.fill"
-                }
+            action()
+            withAnimation(.easeInOut(duration: 0.15)) {
+                currentIcon = isPlaying ? "pause.fill" : "play.fill"
             }
         }) {
             ZStack {
@@ -281,11 +260,11 @@ struct PlayPauseButton: View {
                     .scaleEffect(currentIcon == "pause.fill" ? 1.0 : 0.0)
                     .opacity(currentIcon == "pause.fill" ? 1.0 : 0.0)
             }
-            .scaleEffect(isPressed ? 0.8 : (isHovered ? 1.1 : 1.0))
+            .scaleEffect(isHovered ? 1.1 : 1.0)
         }
         .buttonStyle(.plain)
         .onHover { hovering in
-            withAnimation(.easeInOut(duration: 0.15)) {
+            withAnimation(.easeInOut(duration: 0.1)) {
                 isHovered = hovering
             }
         }
@@ -293,7 +272,7 @@ struct PlayPauseButton: View {
             currentIcon = isPlaying ? "pause.fill" : "play.fill"
         }
         .onChange(of: isPlaying) { _, newValue in
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) {
+            withAnimation(.easeInOut(duration: 0.15)) {
                 currentIcon = newValue ? "pause.fill" : "play.fill"
             }
         }

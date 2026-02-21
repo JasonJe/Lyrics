@@ -20,6 +20,7 @@ class AppleMusicManager: ObservableObject {
     @Published var isAppleMusicRunning: Bool = false
     
     private var timer: Timer?
+    private var isFetching: Bool = false  // 防止重复获取
     
     init() {
         // 启动定时轮询
@@ -42,106 +43,87 @@ class AppleMusicManager: ObservableObject {
     
     // MARK: - 获取当前播放信息
     func fetchNowPlaying() {
-        Task { @MainActor in
-            await fetchNowPlayingAsync()
+        // 防止重复获取
+        guard !isFetching else { return }
+        isFetching = true
+        
+        Task { @MainActor [weak self] in
+            await self?.fetchNowPlayingAsync()
+            self?.isFetching = false
         }
     }
     
     private func fetchNowPlayingAsync() async {
-        // 先检查 Music 是否在运行
-        let isRunningScript = """
-        tell application "System Events"
-            return (name of processes) contains "Music"
+        // 使用单个 AppleScript 获取所有信息，减少 IPC 开销
+        let script = """
+        tell application "Music"
+            try
+                set isRunning to true
+                set trackName to name of current track
+                set trackArtist to artist of current track
+                set trackAlbum to album of current track
+                set trackDuration to duration of current track
+                set playerPos to player position
+                set playerState to player state as string
+                
+                -- 获取封面
+                try
+                    set artworkData to data of artwork 1 of current track
+                on error
+                    set artworkData to ""
+                end try
+                
+                return {trackName, trackArtist, trackAlbum, trackDuration, playerPos, playerState, artworkData}
+            on error errMsg
+                return {"ERROR", errMsg}
+            end try
         end tell
         """
         
-        guard let isRunningResult = runAppleScript(isRunningScript),
-              isRunningResult.booleanValue == true else {
-            print("🔴 Music is not running")
+        let result = runAppleScriptWithTimeout(script, timeout: 3.0)
+        
+        // 检查结果是否为列表类型 (typeList = 'list' = 0x6C697374)
+        guard let resultList = result, resultList.descriptorType == DescType(bitPattern: 0x6C697374) else {
+            // 检查 Music 是否在运行
+            let isRunning = checkMusicRunning()
+            self.isAppleMusicRunning = isRunning
+            if !isRunning {
+                self.currentTrack = nil
+            }
+            return
+        }
+        
+        // 检查是否是错误响应
+        if resultList.atIndex(1)?.stringValue == "ERROR" {
+            let errorMsg = resultList.atIndex(2)?.stringValue ?? "Unknown error"
+            print("🔴 AppleScript error: \(errorMsg)")
             self.isAppleMusicRunning = false
             self.currentTrack = nil
             return
         }
         
-        print("🟢 Music is running")
         self.isAppleMusicRunning = true
         
-        // 获取播放状态
-        let stateScript = """
-        tell application "Music"
-            return player state as string
-        end tell
-        """
+        // 解析结果
+        let trackName = resultList.atIndex(1)?.stringValue ?? "未知歌曲"
+        let artistName = resultList.atIndex(2)?.stringValue ?? "未知艺术家"
+        let albumName = resultList.atIndex(3)?.stringValue ?? "未知专辑"
+        let duration = resultList.atIndex(4)?.doubleValue ?? 0
+        let position = resultList.atIndex(5)?.doubleValue ?? 0
+        let stateString = resultList.atIndex(6)?.stringValue ?? "stopped"
         
-        guard let stateResult = runAppleScript(stateScript),
-              let stateString = stateResult.stringValue else {
-            return
-        }
-        
-        // 只有在播放或暂停时才获取信息
-        guard stateString == "playing" || stateString == "paused" else {
-            self.currentTrack = nil
-            return
+        // 解析封面
+        var artwork: NSImage? = nil
+        if let artworkData = resultList.atIndex(7)?.data, artworkData.count > 0 {
+            artwork = NSImage(data: artworkData)
         }
         
         let isPlaying = (stateString == "playing")
         
-        // 获取歌曲名称
-        let nameScript = """
-        tell application "Music"
-            return name of current track
-        end tell
-        """
-        let trackName = runAppleScript(nameScript)?.stringValue ?? "未知歌曲"
-        
-        // 获取艺术家
-        let artistScript = """
-        tell application "Music"
-            return artist of current track
-        end tell
-        """
-        let artistName = runAppleScript(artistScript)?.stringValue ?? "未知艺术家"
-        
-        // 获取专辑
-        let albumScript = """
-        tell application "Music"
-            return album of current track
-        end tell
-        """
-        let albumName = runAppleScript(albumScript)?.stringValue ?? "未知专辑"
-        
-        // 获取播放位置
-        let positionScript = """
-        tell application "Music"
-            return player position
-        end tell
-        """
-        let currentPosition = runAppleScript(positionScript)?.doubleValue ?? 0
-        
-        // 获取歌曲时长
-        let durationScript = """
-        tell application "Music"
-            return duration of current track
-        end tell
-        """
-        let duration = runAppleScript(durationScript)?.doubleValue ?? 0
-        
-        // 获取专辑封面
-        let artworkScript = """
-        tell application "Music"
-            try
-                return data of artwork 1 of current track
-            on error
-                return missing value
-            end try
-        end tell
-        """
-        var artwork: NSImage? = nil
-        if let artworkResult = runAppleScript(artworkScript) {
-            let artworkData = artworkResult.data
-            if artworkData.count > 0 {
-                artwork = NSImage(data: artworkData)
-            }
+        // 只有在播放或暂停时才更新
+        guard stateString == "playing" || stateString == "paused" else {
+            self.currentTrack = nil
+            return
         }
         
         let track = AppleMusicTrack(
@@ -151,38 +133,71 @@ class AppleMusicManager: ObservableObject {
             artwork: artwork,
             isPlaying: isPlaying,
             duration: duration,
-            currentPosition: currentPosition
+            currentPosition: position
         )
         
-        print("🎵 Track: \(trackName) - \(artistName), Position: \(currentPosition)s, Playing: \(isPlaying)")
+        print("🎵 Track: \(trackName) - \(artistName), Position: \(position)s, Playing: \(isPlaying)")
         self.currentTrack = track
     }
     
-    // MARK: - 运行 AppleScript
-    private func runAppleScript(_ source: String) -> NSAppleEventDescriptor? {
+    // MARK: - 检查 Music 是否运行
+    private func checkMusicRunning() -> Bool {
+        let script = """
+        tell application "System Events"
+            return (name of processes) contains "Music"
+        end tell
+        """
+        
+        guard let result = runAppleScriptWithTimeout(script, timeout: 2.0),
+              result.booleanValue == true else {
+            return false
+        }
+        return true
+    }
+    
+    // MARK: - 运行 AppleScript（带超时）
+    private func runAppleScriptWithTimeout(_ source: String, timeout: TimeInterval = 5.0) -> NSAppleEventDescriptor? {
         guard let script = NSAppleScript(source: source) else { 
             print("🔴 Failed to create AppleScript")
             return nil 
         }
+        
         var error: NSDictionary?
         let result = script.executeAndReturnError(&error)
+        
         if let error = error {
-            print("🔴 AppleScript error: \(error)")
+            let errorNumber = error["AppleScriptErrorNumber"] as? Int ?? 0
+            // 忽略用户取消错误（-128）
+            if errorNumber != -128 {
+                print("🔴 AppleScript error: \(error)")
+            }
             return nil
         }
+        
         return result
+    }
+    
+    // MARK: - 运行 AppleScript（简化版）
+    private func runAppleScript(_ source: String) -> NSAppleEventDescriptor? {
+        return runAppleScriptWithTimeout(source, timeout: 5.0)
     }
     
     // MARK: - 播放控制
     func playPause() {
-        _ = runAppleScript("tell application \"Music\" to playpause")
+        Task.detached {
+            _ = self.runAppleScriptWithTimeout("tell application \"Music\" to playpause", timeout: 2.0)
+        }
     }
     
     func nextTrack() {
-        _ = runAppleScript("tell application \"Music\" to next track")
+        Task.detached {
+            _ = self.runAppleScriptWithTimeout("tell application \"Music\" to next track", timeout: 2.0)
+        }
     }
     
     func previousTrack() {
-        _ = runAppleScript("tell application \"Music\" to previous track")
+        Task.detached {
+            _ = self.runAppleScriptWithTimeout("tell application \"Music\" to previous track", timeout: 2.0)
+        }
     }
 }

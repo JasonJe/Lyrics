@@ -156,7 +156,9 @@ struct MenuBarContentView: View {
 // MARK: - AppDelegate
 class AppDelegate: NSObject, NSApplicationDelegate {
     @AppStorage("displayMode") private var displayMode: String = "floating"
+    @AppStorage("keepOnTop") private var keepOnTop: Bool = true
     private var modeObserver: NSObjectProtocol?
+    private var keepOnTopObserver: NSObjectProtocol?
     
     // 固定窗口尺寸
     private let windowWidth: CGFloat = 630
@@ -176,10 +178,22 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         ) { [weak self] _ in
             self?.handleDisplayModeChange()
         }
+        
+        // 监听窗口置顶设置变化
+        keepOnTopObserver = NotificationCenter.default.addObserver(
+            forName: NSNotification.Name("KeepOnTopChanged"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.updateWindowLevel()
+        }
     }
     
     deinit {
         if let observer = modeObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        if let observer = keepOnTopObserver {
             NotificationCenter.default.removeObserver(observer)
         }
     }
@@ -206,23 +220,45 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         guard displayMode == "floating", let window = findMainWindow() else { return }
         
         // 设置窗口样式
-        window.level = .floating
         window.isOpaque = false
         window.backgroundColor = .clear
         window.hasShadow = true
         
-        // 移除标题栏 - 固定尺寸窗口
-        window.styleMask = [.borderless, .closable]
+        // 移除标题栏和所有按钮 - 纯无边框窗口
+        window.styleMask = [.borderless]
         window.isMovableByWindowBackground = true
         
-        // 设置固定尺寸
+        // 禁止调整大小 - 设置相同的 minSize 和 maxSize
         let size = NSSize(width: windowWidth, height: windowHeight)
         window.setContentSize(size)
         window.minSize = size
         window.maxSize = size
         
+        // 设置窗口置顶 - 根据 keepOnTop 设置
+        updateWindowLevel()
+        
         // 强制刷新窗口
         window.invalidateShadow()
+        
+        // 确保窗口在最前面
+        window.makeKeyAndOrderFront(nil)
+    }
+    
+    // MARK: - 更新窗口级别
+    func updateWindowLevel() {
+        guard let window = findMainWindow() else { return }
+        
+        if keepOnTop {
+            // 置顶模式 - 使用最高级别
+            window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.floatingWindow)))
+            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            print("🪟 Window level set to floating (keep on top)")
+        } else {
+            // 普通模式
+            window.level = .normal
+            window.collectionBehavior = [.fullScreenAuxiliary]
+            print("🪟 Window level set to normal")
+        }
     }
     
     // MARK: - 查找主窗口

@@ -29,6 +29,9 @@ struct SettingsView: View {
     @AppStorage("lyricsFontOption") private var lyricsFontOption: String = LyricsFontOption.simplified.rawValue
     @AppStorage("displayMode") private var displayMode: String = DisplayMode.floating.rawValue
     
+    // 歌词服务（用于缓存管理）
+    @EnvironmentObject var musicManager: MusicManager
+    
     // 字体大小选项
     private let fontSizeOptions = [
         (label: "较小", value: 16.0),
@@ -39,6 +42,10 @@ struct SettingsView: View {
     @State private var selectedFontSizeIndex: Int = 1
     @State private var selectedFontOption: LyricsFontOption = .simplified
     @State private var selectedDisplayMode: DisplayMode = .floating
+    @State private var cacheSize: Int64 = 0
+    @State private var cacheCount: Int = 0
+    @State private var showClearCacheAlert: Bool = false
+    @State private var cachePathDisplay: String = ""
     
     var body: some View {
         VStack(spacing: 0) {
@@ -48,7 +55,7 @@ struct SettingsView: View {
             // 底部版本信息
             footerView
         }
-        .frame(width: 360, height: 300)
+        .frame(width: 360, height: 420)
         .background(Color(NSColor.windowBackgroundColor))
         .onAppear {
             // 根据保存的字体大小设置选中索引
@@ -72,9 +79,20 @@ struct SettingsView: View {
             if let savedMode = DisplayMode(rawValue: displayMode) {
                 selectedDisplayMode = savedMode
             }
+            
+            // 加载缓存信息
+            updateCacheInfo()
         }
         .onChange(of: launchAtLogin) { _, newValue in
             setLaunchAtLogin(newValue)
+        }
+        .alert("清除缓存", isPresented: $showClearCacheAlert) {
+            Button("取消", role: .cancel) { }
+            Button("确认", role: .destructive) {
+                clearCache()
+            }
+        } message: {
+            Text("确定要清除所有歌词缓存吗？")
         }
     }
     
@@ -142,6 +160,10 @@ struct SettingsView: View {
                 // 窗口置顶
                 settingRow(title: "窗口置顶") {
                     CustomToggle(isOn: $keepOnTop)
+                        .onChange(of: keepOnTop) { _, newValue in
+                            // 通知 AppDelegate 更新窗口级别
+                            NotificationCenter.default.post(name: NSNotification.Name("KeepOnTopChanged"), object: nil)
+                        }
                 }
                 
                 // 背景透明度
@@ -154,6 +176,60 @@ struct SettingsView: View {
                             .font(.system(size: 12))
                             .foregroundColor(.secondary)
                             .frame(width: 35, alignment: .trailing)
+                    }
+                }
+            }
+            
+            Divider()
+                .padding(.horizontal, -20)
+            
+            // MARK: - 缓存管理
+            VStack(alignment: .leading, spacing: 8) {
+                settingRow(title: "歌词缓存") {
+                    HStack(spacing: 12) {
+                        Text("\(cacheCount) 条 · \(formatCacheSize(cacheSize))")
+                            .font(.system(size: 12))
+                            .foregroundColor(.secondary)
+                        
+                        Button("清除") {
+                            showClearCacheAlert = true
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundColor(.red)
+                        .font(.system(size: 12))
+                    }
+                }
+                
+                // 缓存路径配置
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("存储路径")
+                        .font(.system(size: 11))
+                        .foregroundColor(.secondary)
+                    
+                    HStack {
+                        Text(cachePathDisplay)
+                            .font(.system(size: 11))
+                            .foregroundColor(.primary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        
+                        Spacer()
+                        
+                        Button("选择...") {
+                            selectCachePath()
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundColor(.blue)
+                        .font(.system(size: 11))
+                        
+                        if musicManager.lyricsService.isUsingCustomCachePath() {
+                            Button("重置") {
+                                resetCachePath()
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundColor(.orange)
+                            .font(.system(size: 11))
+                        }
                     }
                 }
             }
@@ -200,6 +276,47 @@ struct SettingsView: View {
             }
         } catch {
             print("Failed to set launch at login: \(error)")
+        }
+    }
+    
+    // MARK: - 缓存管理
+    private func updateCacheInfo() {
+        cacheSize = musicManager.lyricsService.getCacheSize()
+        cacheCount = musicManager.lyricsService.getCacheCount()
+        cachePathDisplay = musicManager.lyricsService.getCurrentCachePath()
+    }
+    
+    private func clearCache() {
+        musicManager.lyricsService.clearAllCache()
+        updateCacheInfo()
+    }
+    
+    private func selectCachePath() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.message = "选择歌词缓存存储位置"
+        panel.prompt = "选择"
+        
+        if panel.runModal() == .OK, let url = panel.url {
+            musicManager.lyricsService.setCachePath(url.path)
+            updateCacheInfo()
+        }
+    }
+    
+    private func resetCachePath() {
+        musicManager.lyricsService.resetCachePath()
+        updateCacheInfo()
+    }
+    
+    private func formatCacheSize(_ bytes: Int64) -> String {
+        if bytes < 1024 {
+            return "\(bytes) B"
+        } else if bytes < 1024 * 1024 {
+            return String(format: "%.1f KB", Double(bytes) / 1024.0)
+        } else {
+            return String(format: "%.1f MB", Double(bytes) / (1024.0 * 1024.0))
         }
     }
 }
