@@ -11,7 +11,39 @@ struct AppleMusicTrack: Identifiable, Hashable {
     let artwork: NSImage?
     let isPlaying: Bool
     let duration: TimeInterval
-    let currentPosition: TimeInterval
+    
+    // 上次同步的真实播放位置及同步时刻
+    private let _position: TimeInterval
+    private let syncedAt: Date
+    
+    init(name: String, artist: String, album: String, artwork: NSImage?,
+         isPlaying: Bool, duration: TimeInterval, currentPosition: TimeInterval) {
+        self.name = name
+        self.artist = artist
+        self.album = album
+        self.artwork = artwork
+        self.isPlaying = isPlaying
+        self.duration = duration
+        self._position = currentPosition
+        self.syncedAt = Date()
+    }
+    
+    /// 本地推算的当前播放位置（播放中则推算，暂停则返回快照值）
+    var currentPosition: TimeInterval {
+        guard isPlaying else { return _position }
+        let elapsed = Date().timeIntervalSince(syncedAt)
+        return min(_position + elapsed, duration)
+    }
+    
+    // Hashable：忽略 id 和时间字段，仅比对核心内容
+    static func == (lhs: AppleMusicTrack, rhs: AppleMusicTrack) -> Bool {
+        lhs.name == rhs.name && lhs.artist == rhs.artist && lhs.isPlaying == rhs.isPlaying
+    }
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(name)
+        hasher.combine(artist)
+        hasher.combine(isPlaying)
+    }
 }
 
 /// Apple Music 管理器 - 通过 AppleScript 获取播放信息
@@ -19,26 +51,50 @@ class AppleMusicManager: ObservableObject {
     @Published var currentTrack: AppleMusicTrack?
     @Published var isAppleMusicRunning: Bool = false
     
-    private var timer: Timer?
+    private var timerCancellable: AnyCancellable?
     private var isFetching: Bool = false  // 防止重复获取
+    private var notificationObserver: NSObjectProtocol?
+    
+    // 心跳轮询间隔（秒）：仅用于防止进度漂移，无需高频
+    private let heartbeatInterval: TimeInterval = 8.0
     
     init() {
-        // 启动定时轮询
-        startPolling()
+        // 1. 监听 Apple Music 分布式通知（切歌、播放/暂停时立即触发）
+        startListeningToDistributedNotifications()
+        
+        // 2. 启动低频心跳轮询（对齐真实位置，防止推算漂移）
+        startHeartbeat()
+        
+        // 3. 立即获取一次初始状态
+        fetchNowPlaying()
     }
     
     deinit {
-        timer?.invalidate()
+        timerCancellable?.cancel()
+        if let observer = notificationObserver {
+            DistributedNotificationCenter.default().removeObserver(observer)
+        }
     }
     
-    // MARK: - 启动定时轮询
-    private func startPolling() {
-        // 立即获取一次
-        fetchNowPlaying()
-        // 定时更新播放状态
-        timer = Timer.scheduledTimer(withTimeInterval: AppConstants.Music.pollingInterval, repeats: true) { [weak self] _ in
+    // MARK: - 监听系统分布式通知（切歌/播放/暂停事件）
+    private func startListeningToDistributedNotifications() {
+        notificationObserver = DistributedNotificationCenter.default().addObserver(
+            forName: NSNotification.Name("com.apple.Music.playerInfo"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            // 收到通知立即同步一次真实状态（比轮询响应更快）
             self?.fetchNowPlaying()
         }
+    }
+    
+    // MARK: - 低频心跳（防止本地推算漂移）
+    private func startHeartbeat() {
+        timerCancellable = Timer.publish(every: heartbeatInterval, on: .main, in: .common)
+            .autoconnect()
+            .sink { [weak self] _ in
+                self?.fetchNowPlaying()
+            }
     }
     
     // MARK: - 获取当前播放信息

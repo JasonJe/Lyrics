@@ -3,7 +3,7 @@ import SwiftUI
 @main
 struct LyricsApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-    @AppStorage("displayMode") private var displayMode: String = "floating" // floating 或 menubar
+    @StateObject private var appSettings = AppSettings()
     
     // 共享的 MusicManager 实例
     @StateObject private var musicManager = MusicManager()
@@ -11,13 +11,16 @@ struct LyricsApp: App {
     var body: some Scene {
         // 主歌词窗口 - 仅在悬浮模式下显示
         WindowGroup {
-            if displayMode == "floating" {
+            if appSettings.displayMode == "floating" {
                 LyricsView()
+                    .frame(width: AppConstants.UI.defaultWindowWidth, height: AppConstants.UI.defaultWindowHeight)
                     .ignoresSafeArea()
                     .background(WindowAccessor())
                     .environmentObject(musicManager)
+                    .environmentObject(appSettings)
             } else {
-                EmptyView()
+                Color.clear
+                    .frame(width: AppConstants.UI.defaultWindowWidth, height: AppConstants.UI.defaultWindowHeight)
             }
         }
         .windowStyle(.hiddenTitleBar)
@@ -28,6 +31,7 @@ struct LyricsApp: App {
         WindowGroup(id: "settings") {
             SettingsView()
                 .environmentObject(musicManager)
+                .environmentObject(appSettings)
         }
         .windowStyle(.titleBar)
         .defaultSize(width: AppConstants.UI.settingsWindowWidth, height: AppConstants.UI.settingsWindowHeight)
@@ -37,9 +41,11 @@ struct LyricsApp: App {
         MenuBarExtra {
             MenuBarContentView()
                 .environmentObject(musicManager)
+                .environmentObject(appSettings)
         } label: {
             MenuBarLabelView()
                 .environmentObject(musicManager)
+                .environmentObject(appSettings)
         }
         .menuBarExtraStyle(.menu)
     }
@@ -63,16 +69,15 @@ struct WindowAccessor: NSViewRepresentable {
 // MARK: - 菜单栏标签视图
 struct MenuBarLabelView: View {
     @EnvironmentObject var musicManager: MusicManager
-    @AppStorage("displayMode") private var displayMode: String = "floating"
-    @AppStorage("lyricsFontOption") private var lyricsFontOption: String = "简体"
+    @EnvironmentObject var appSettings: AppSettings
     
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: "music.note")
-            if displayMode == "menubar" {
+            if appSettings.displayMode == "menubar" {
                 let text = musicManager.currentLyricText.isEmpty ? musicManager.currentSongTitle : musicManager.currentLyricText
                 // 应用繁简转换
-                let convertedText = ChineseTextConverter.convert(text, to: lyricsFontOption)
+                let convertedText = ChineseTextConverter.convert(text, to: appSettings.lyricsFontOption)
                 Text(convertedText)
                     .lineLimit(1)
             }
@@ -83,7 +88,7 @@ struct MenuBarLabelView: View {
 // MARK: - 菜单栏歌词标签（使用 ObservedObject 确保正确更新）
 struct MenuBarLyricsLabel: View {
     @ObservedObject var musicManager: MusicManager
-    @AppStorage("lyricsFontOption") private var lyricsFontOption: String = "简体"
+    @EnvironmentObject var appSettings: AppSettings
     
     private let menuBarArtworkSize: CGFloat = 18
     private let maxMenuBarWidth: CGFloat = 280
@@ -93,7 +98,7 @@ struct MenuBarLyricsLabel: View {
             let text = musicManager.currentLyricText
             if musicManager.isAppleMusicRunning && !text.isEmpty && text != "等待歌词..." && text != "未找到歌词" {
                 // 有歌词时显示歌词+封面
-                let convertedText = ChineseTextConverter.convert(text, to: lyricsFontOption)
+                let convertedText = ChineseTextConverter.convert(text, to: appSettings.lyricsFontOption)
                 Text(convertedText)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
@@ -138,8 +143,7 @@ struct MenuBarLyricsLabel: View {
 // MARK: - 菜单栏标题视图
 struct MenuBarTitleView: View {
     @EnvironmentObject var musicManager: MusicManager
-    @AppStorage("displayMode") private var displayMode: String = "floating"
-    @AppStorage("lyricsFontOption") private var lyricsFontOption: String = "简体"
+    @EnvironmentObject var appSettings: AppSettings
     
     // 菜单栏专辑图尺寸
     private let menuBarArtworkSize: CGFloat = 18
@@ -148,13 +152,13 @@ struct MenuBarTitleView: View {
     
     var body: some View {
         Group {
-            if displayMode == "menubar" {
+            if appSettings.displayMode == "menubar" {
                 HStack(spacing: 6) {
                     // 歌词文本
                     let text = musicManager.currentLyricText
                     if musicManager.isAppleMusicRunning && !text.isEmpty && text != "等待歌词..." && text != "未找到歌词" {
                         // 有歌词时显示歌词+封面
-                        let convertedText = ChineseTextConverter.convert(text, to: lyricsFontOption)
+                        let convertedText = ChineseTextConverter.convert(text, to: appSettings.lyricsFontOption)
                         Text(convertedText)
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
@@ -206,19 +210,19 @@ struct MenuBarTitleView: View {
 // MARK: - 菜单栏内容视图
 struct MenuBarContentView: View {
     @EnvironmentObject var musicManager: MusicManager
-    @AppStorage("displayMode") private var displayMode: String = "floating"
+    @EnvironmentObject var appSettings: AppSettings
     @Environment(\.openWindow) private var openWindow
     
     var body: some View {
         VStack(spacing: 0) {
             // 显示模式切换
             Button(action: {
-                displayMode = displayMode == "menubar" ? "floating" : "menubar"
+                appSettings.displayMode = appSettings.displayMode == "menubar" ? "floating" : "menubar"
                 NotificationCenter.default.post(name: NSNotification.Name("DisplayModeChanged"), object: nil)
             }) {
                 HStack {
-                    Image(systemName: displayMode == "menubar" ? "rectangle" : "menubar.rectangle")
-                    Text(displayMode == "menubar" ? "切换到悬浮模式" : "切换到菜单栏模式")
+                    Image(systemName: appSettings.displayMode == "menubar" ? "rectangle" : "menubar.rectangle")
+                    Text(appSettings.displayMode == "menubar" ? "切换到悬浮模式" : "切换到菜单栏模式")
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.system(size: 10))
@@ -276,7 +280,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // 延迟设置以确保窗口已创建
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            self.setupFloatingWindow()
+            if self.displayMode == "menubar" {
+                // 菜单栏模式：立即隐藏主窗口，防止启动时出现空白窗体
+                self.findMainWindow()?.orderOut(nil)
+            } else {
+                self.setupFloatingWindow()
+            }
         }
         
         // 监听显示模式变化
@@ -335,7 +344,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         
         // 移除标题栏和所有按钮 - 纯无边框窗口
         window.styleMask = [.borderless]
-        window.isMovableByWindowBackground = true
+        window.isMovableByWindowBackground = true // 开启背景拖拽支持
         
         // 禁止调整大小 - 设置相同的 minSize 和 maxSize
         let size = NSSize(width: AppConstants.UI.defaultWindowWidth, height: AppConstants.UI.defaultWindowHeight)

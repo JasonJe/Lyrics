@@ -4,10 +4,8 @@ import AppKit
 
 struct LyricsView: View {
     @EnvironmentObject var musicManager: MusicManager
+    @EnvironmentObject var appSettings: AppSettings
     @State private var isHovering = false
-    @AppStorage("windowOpacity") private var windowOpacity: Double = 0.6
-    @AppStorage("fontSize") private var fontSize: Double = 20.0
-    @AppStorage("lyricsFontOption") private var lyricsFontOption: String = "简体"
     @Environment(\.openWindow) private var openWindow
     
     // 可用宽度（用于动态调整字体）
@@ -17,14 +15,17 @@ struct LyricsView: View {
         ZStack {
             // 背景层 - 占满整个窗口
             RoundedRectangle(cornerRadius: 12)
-                .fill(Color.black.opacity(windowOpacity))
+                .fill(Color.black.opacity(appSettings.opacity))
                 .overlay(
                     RoundedRectangle(cornerRadius: 12)
                         .stroke(Color.white.opacity(0.1), lineWidth: 0.5)
                 )
             
             // 内容层 - 使用 HStack 布局
-            HStack(spacing: 12) {
+            HStack(spacing: 8) {
+                // 左侧隐式握把（拖拽区）
+                DragHandleView()
+                
                 // 专辑封面
                 albumCover
                     .frame(width: AppConstants.UI.artworkSize, height: AppConstants.UI.artworkSize)
@@ -40,7 +41,7 @@ struct LyricsView: View {
                 rightControls
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.vertical, 8)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
@@ -64,7 +65,7 @@ struct LyricsView: View {
     // MARK: - 动态计算字体大小
     private var dynamicFontSize: CGFloat {
         let lyricText = musicManager.currentLyricText
-        let baseFontSize = fontSize
+        let baseFontSize = appSettings.fontSize
         
         // 使用系统方法计算文本宽度
         let font = NSFont.systemFont(ofSize: baseFontSize, weight: .bold)
@@ -119,21 +120,36 @@ struct LyricsView: View {
     }
     
     // MARK: - 当前歌词组件
+    @ViewBuilder
     private var currentLyric: some View {
-        Text(convertedLyric)
-            .font(.system(size: dynamicFontSize, weight: .bold, design: .rounded))
-            .foregroundColor(.white)
-            .shadow(color: .black.opacity(0.5), radius: 2, x: 0, y: 1)
-            .lineLimit(1)
-            .truncationMode(.tail)
-            .id(musicManager.currentLyricIndex)
-            .animation(.easeInOut(duration: 0.3), value: musicManager.currentLyricIndex)
-    }
-    
-    // MARK: - 转换后的歌词
-    private var convertedLyric: String {
-        let originalLyric = musicManager.currentLyricText
-        return ChineseTextConverter.convert(originalLyric, to: lyricsFontOption)
+        if musicManager.isLoadingLyrics {
+            // 加载中动画（骨架屏带文字）
+            ZStack {
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(Color.white.opacity(0.1))
+                    .frame(width: 160, height: dynamicFontSize * 1.2)
+                    .shimmering()
+                Text("正在加载歌词...")
+                    .font(.system(size: dynamicFontSize * 0.7, weight: .medium, design: .rounded))
+                    .foregroundColor(.white.opacity(0.6))
+            }
+        } else if musicManager.currentLyricText.isEmpty {
+            // 没有歌词并且也没有在加载，显示弱化的默认文本
+            Text(musicManager.lyricsNotFound ? "未找到歌词" : "享受音乐...")
+                .font(.system(size: dynamicFontSize, weight: .regular, design: .rounded))
+                .foregroundColor(.white.opacity(0.4))
+                .lineLimit(1)
+        } else {
+            // 正常显示歌词（已经过后台线程简繁转换）
+            Text(musicManager.currentLyricText)
+                .font(.system(size: dynamicFontSize, weight: .bold, design: .rounded))
+                .foregroundColor(.white)
+                .shadow(color: .black.opacity(0.5), radius: 2, x: 0, y: 1)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .id(musicManager.currentLyricIndex)
+                .animation(.easeInOut(duration: 0.3), value: musicManager.currentLyricIndex)
+        }
     }
     
     // MARK: - 右侧控制按钮组件
@@ -287,7 +303,79 @@ struct PlayPauseButton: View {
     }
 }
 
+// MARK: - 隐形拖拽握把视图
+struct DragHandleView: View {
+    @State private var isHovering = false
+
+    var body: some View {
+        ZStack {
+            // 大一点的触控区
+            Rectangle()
+                .fill(Color.clear)
+                .contentShape(Rectangle())
+            
+            // 握把图标
+            Image(systemName: "line.3.horizontal")
+                .rotationEffect(.degrees(90))
+                .font(.system(size: 10, weight: .bold))
+                .foregroundColor(.white.opacity(isHovering ? 0.6 : 0.0))
+        }
+        .frame(width: 10)
+        // 允许通过此视图拖动窗口
+        .gesture(
+            DragGesture()
+                .onChanged { _ in
+                    if let window = NSApplication.shared.windows.first(where: { $0.identifier?.rawValue == "lyrics-main-window" }) {
+                        window.performDrag(with: NSApp.currentEvent!)
+                    }
+                }
+        )
+        .onHover { hovering in
+            withAnimation(.easeInOut) {
+                isHovering = hovering
+            }
+        }
+    }
+}
+
+// MARK: - 呼吸加载动画 Extension
+extension View {
+    func shimmering() -> some View {
+        self.modifier(ShimmerModifier())
+    }
+}
+
+struct ShimmerModifier: ViewModifier {
+    @State private var phase: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(
+                GeometryReader { geometry in
+                    LinearGradient(
+                        gradient: Gradient(stops: [
+                            .init(color: .clear, location: 0),
+                            .init(color: .white.opacity(0.2), location: 0.5),
+                            .init(color: .clear, location: 1)
+                        ]),
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .frame(width: geometry.size.width * 2)
+                    .offset(x: -geometry.size.width + geometry.size.width * phase)
+                }
+            )
+            .mask(content)
+            .onAppear {
+                withAnimation(Animation.linear(duration: 1.5).repeatForever(autoreverses: false)) {
+                    phase = 1
+                }
+            }
+    }
+}
+
 #Preview {
     LyricsView()
-                    .frame(width: AppConstants.UI.defaultWindowWidth, height: AppConstants.UI.defaultWindowHeight)        .background(Color.blue.opacity(0.3))
+        .frame(width: AppConstants.UI.defaultWindowWidth, height: AppConstants.UI.defaultWindowHeight)
+        .background(Color.blue.opacity(0.3))
 }

@@ -22,18 +22,7 @@ enum DisplayMode: String, CaseIterable {
 }
 
 struct SettingsView: View {
-    // MARK: - 设置存储
-    @AppStorage("fontSize") private var fontSize: Double = 20.0
-    @AppStorage("windowOpacity") private var windowOpacity: Double = 0.6
-    @AppStorage("keepOnTop") private var keepOnTop: Bool = true
-    @AppStorage("launchAtLogin") private var launchAtLogin: Bool = false
-    @AppStorage("lyricsFontOption") private var lyricsFontOption: String = LyricsFontOption.simplified.rawValue
-    @AppStorage("displayMode") private var displayMode: String = DisplayMode.floating.rawValue
-    
-    // Apple Music API 配置
-    @AppStorage("appleMusicBearerToken") private var appleMusicBearerToken: String = ""
-    @AppStorage("appleMusicMediaUserToken") private var appleMusicMediaUserToken: String = ""
-    @AppStorage("appleMusicStorefront") private var appleMusicStorefront: String = "cn"
+    @EnvironmentObject var appSettings: AppSettings
     
     // 歌词服务（用于缓存管理）
     @EnvironmentObject var musicManager: MusicManager
@@ -66,32 +55,35 @@ struct SettingsView: View {
         .background(Color(NSColor.windowBackgroundColor))
         .onAppear {
             // 根据保存的字体大小设置选中索引
-            if fontSize <= 16 {
+            if appSettings.fontSize <= 16 {
                 selectedFontSizeIndex = 0
-            } else if fontSize <= 22 {
+            } else if appSettings.fontSize <= 22 {
                 selectedFontSizeIndex = 1
             } else {
                 selectedFontSizeIndex = 2
             }
             
             // 检查当前登录启动状态
-            launchAtLogin = SMAppService.mainApp.status == .enabled
+            appSettings.launchAtLogin = SMAppService.mainApp.status == .enabled
             
             // 加载保存的歌词字体选项
-            if let savedOption = LyricsFontOption(rawValue: lyricsFontOption) {
+            if let savedOption = LyricsFontOption(rawValue: appSettings.lyricsFontOption) {
                 selectedFontOption = savedOption
             }
             
             // 加载保存的显示模式
-            if let savedMode = DisplayMode(rawValue: displayMode) {
+            if let savedMode = DisplayMode(rawValue: appSettings.displayMode) {
                 selectedDisplayMode = savedMode
             }
             
             // 加载缓存信息
             updateCacheInfo()
         }
-        .onChange(of: launchAtLogin) { _, newValue in
+        .onChange(of: appSettings.launchAtLogin) { _, newValue in
             setLaunchAtLogin(newValue)
+        }
+        .onChange(of: appSettings.keepOnTop) { _, _ in
+            NotificationCenter.default.post(name: NSNotification.Name("KeepOnTopChanged"), object: nil)
         }
         .alert("清除缓存", isPresented: $showClearCacheAlert) {
             Button("取消", role: .cancel) { }
@@ -110,7 +102,7 @@ struct SettingsView: View {
             Group {
                 // 登录时启动
                 settingRow(title: "登录时启动") {
-                    CustomToggle(isOn: $launchAtLogin)
+                    CustomToggle(isOn: $appSettings.launchAtLogin)
                 }
                 
                 // 歌词字体
@@ -123,7 +115,7 @@ struct SettingsView: View {
                     .pickerStyle(.segmented)
                     .frame(width: 120)
                     .onChange(of: selectedFontOption) { _, newValue in
-                        lyricsFontOption = newValue.rawValue
+                        appSettings.lyricsFontOption = newValue.rawValue
                     }
                 }
                 
@@ -137,7 +129,7 @@ struct SettingsView: View {
                     .pickerStyle(.menu)
                     .frame(width: 80)
                     .onChange(of: selectedFontSizeIndex) { _, newValue in
-                        fontSize = fontSizeOptions[newValue].value
+                        appSettings.fontSize = fontSizeOptions[newValue].value
                     }
                 }
             }
@@ -156,7 +148,7 @@ struct SettingsView: View {
                 .pickerStyle(.segmented)
                 .frame(width: 140)
                 .onChange(of: selectedDisplayMode) { _, newValue in
-                    displayMode = newValue.rawValue
+                    appSettings.displayMode = newValue.rawValue
                     // 切换显示模式
                     NotificationCenter.default.post(name: NSNotification.Name("DisplayModeChanged"), object: nil)
                 }
@@ -166,20 +158,16 @@ struct SettingsView: View {
             if selectedDisplayMode == .floating {
                 // 窗口置顶
                 settingRow(title: "窗口置顶") {
-                    CustomToggle(isOn: $keepOnTop)
-                        .onChange(of: keepOnTop) { _, newValue in
-                            // 通知 AppDelegate 更新窗口级别
-                            NotificationCenter.default.post(name: NSNotification.Name("KeepOnTopChanged"), object: nil)
-                        }
+                    CustomToggle(isOn: $appSettings.keepOnTop)
                 }
                 
                 // 背景透明度
                 settingRow(title: "背景透明度") {
                     HStack(spacing: 8) {
-                        Slider(value: $windowOpacity, in: 0.1...1.0)
+                        Slider(value: $appSettings.opacity, in: 0.1...1.0)
                             .frame(width: 120)
                             .tint(.blue)
-                        Text("\(Int(windowOpacity * 100))%")
+                        Text("\(Int(appSettings.opacity * 100))%")
                             .font(.system(size: 12))
                             .foregroundColor(.secondary)
                             .frame(width: 35, alignment: .trailing)
@@ -205,7 +193,7 @@ struct SettingsView: View {
                         Spacer()
                         
                         HStack(spacing: 4) {
-                            if !appleMusicBearerToken.isEmpty && !appleMusicMediaUserToken.isEmpty {
+                            if !appSettings.appleMusicBearerToken.isEmpty && !appSettings.appleMusicMediaUserToken.isEmpty {
                                 Circle()
                                     .fill(Color.green)
                                     .frame(width: 6, height: 6)
@@ -233,7 +221,7 @@ struct SettingsView: View {
                             Text("Bearer Token")
                                 .font(.system(size: 11))
                                 .foregroundColor(.secondary)
-                            TextField("输入 Bearer Token", text: $appleMusicBearerToken, axis: .vertical)
+                            TextField("输入 Bearer Token", text: $appSettings.appleMusicBearerToken, axis: .vertical)
                                 .textFieldStyle(.roundedBorder)
                                 .font(.system(size: 10))
                                 .lineLimit(1...3)
@@ -244,7 +232,7 @@ struct SettingsView: View {
                             Text("Media User Token")
                                 .font(.system(size: 11))
                                 .foregroundColor(.secondary)
-                            TextField("输入 Media User Token", text: $appleMusicMediaUserToken, axis: .vertical)
+                            TextField("输入 Media User Token", text: $appSettings.appleMusicMediaUserToken, axis: .vertical)
                                 .textFieldStyle(.roundedBorder)
                                 .font(.system(size: 10))
                                 .lineLimit(1...3)
@@ -256,7 +244,7 @@ struct SettingsView: View {
                                 .font(.system(size: 11))
                                 .foregroundColor(.secondary)
                             
-                            Picker("", selection: $appleMusicStorefront) {
+                            Picker("", selection: $appSettings.appleMusicStorefront) {
                                 Text("中国").tag("cn")
                                 Text("美国").tag("us")
                                 Text("日本").tag("jp")

@@ -40,6 +40,26 @@ log_error() {
     echo -e "${RED}[ERROR]${NC} $1"
 }
 
+# 自动生成版本号时间戳
+update_build_version() {
+    # 生成时间戳格式: YYYYMMDDHHMMSS
+    local build_number=$(date +%Y%m%d%H%M%S)
+    local info_plist="${SCRIPT_DIR}/Lyrics/Info.plist"
+    
+    log_info "更新构建版本号: ${build_number}"
+    
+    # 使用 PlistBuddy 更新 CFBundleVersion
+    /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${build_number}" "${info_plist}" 2>/dev/null || {
+        log_warning "无法更新 Info.plist，尝试添加新键"
+        /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string ${build_number}" "${info_plist}"
+    }
+    
+    # Touch 文件确保 Xcode 知道文件已更改
+    touch "${info_plist}"
+    
+    log_success "版本号已更新: ${build_number}"
+}
+
 # 清理旧的构建文件
 clean_build() {
     log_info "清理构建目录..."
@@ -54,13 +74,17 @@ clean_build() {
 build_app() {
     log_info "开始构建 ${PROJECT_NAME} (${CONFIGURATION})..."
     
-    # 构建
+    # 获取当前版本号
+    local build_number=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "${SCRIPT_DIR}/Lyrics/Info.plist" 2>/dev/null || echo "1")
+    
+    # 构建，传递版本号
     xcodebuild \
         -project "${SCRIPT_DIR}/${PROJECT_NAME}.xcodeproj" \
         -scheme "${SCHEME}" \
         -configuration "${CONFIGURATION}" \
         -derivedDataPath "${OUTPUT_DIR}/DerivedData" \
-        clean build
+        CURRENT_PROJECT_VERSION="${build_number}" \
+        build
     
     if [ $? -ne 0 ]; then
         log_error "构建失败"
@@ -126,7 +150,13 @@ create_dmg() {
 
 # 仅构建（不打包 DMG）
 build_only() {
+    # 先更新版本号
+    update_build_version
+    
+    # 再清理构建
     clean_build
+    
+    # 构建
     build_app
     
     # 复制 .app 到输出目录
@@ -137,10 +167,12 @@ build_only() {
         cp -R "$app_path" "$final_app_path"
         
         local app_size=$(du -sh "$final_app_path" | cut -f1)
+        local app_version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "${final_app_path}/Contents/Info.plist" 2>/dev/null || echo "unknown")
         
         echo ""
         log_info "========== 构建结果 =========="
         echo "  应用: $final_app_path ($app_size)"
+        echo "  版本: $app_version"
         log_info "=============================="
     else
         log_error "找不到编译后的 .app 文件"
@@ -183,6 +215,7 @@ main() {
             build_only
             ;;
         dmg)
+            update_build_version
             clean_build
             build_app
             create_dmg

@@ -90,3 +90,21 @@ enum AppConstants {
         static let controlDebounceInterval: Double = 0.5
     }
 }
+
+// MARK: - AppSettings
+import SwiftUI
+
+/// 应用设置管理
+class AppSettings: ObservableObject {
+    @AppStorage("fontSize") var fontSize: Double = 20.0
+    @AppStorage("windowOpacity") var opacity: Double = 0.6
+    @AppStorage("lyricsFontOption") var lyricsFontOption: String = "简体"
+    @AppStorage("displayMode") var displayMode: String = "floating"
+    @AppStorage("keepOnTop") var keepOnTop: Bool = true
+    @AppStorage("launchAtLogin") var launchAtLogin: Bool = false
+    
+    // Apple Music API 配置
+    @AppStorage("appleMusicBearerToken") var appleMusicBearerToken: String = ""
+    @AppStorage("appleMusicMediaUserToken") var appleMusicMediaUserToken: String = ""
+    @AppStorage("appleMusicStorefront") var appleMusicStorefront: String = "cn"
+}
