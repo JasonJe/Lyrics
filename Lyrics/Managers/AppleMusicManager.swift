@@ -54,6 +54,7 @@ class AppleMusicManager: ObservableObject {
     private var timerCancellable: AnyCancellable?
     private var isFetching: Bool = false  // 防止重复获取
     private var notificationObserver: NSObjectProtocol?
+    private var workspaceObserver: NSObjectProtocol?
     
     // 心跳轮询间隔（秒）：仅用于防止进度漂移，无需高频
     private let heartbeatInterval: TimeInterval = 8.0
@@ -62,10 +63,13 @@ class AppleMusicManager: ObservableObject {
         // 1. 监听 Apple Music 分布式通知（切歌、播放/暂停时立即触发）
         startListeningToDistributedNotifications()
         
-        // 2. 启动低频心跳轮询（对齐真实位置，防止推算漂移）
+        // 2. 监听 Apple Music 应用退出（即时清空状态，不等心跳）
+        startListeningToAppTermination()
+        
+        // 3. 启动低频心跳轮询（对齐真实位置，防止推算漂移）
         startHeartbeat()
         
-        // 3. 立即获取一次初始状态
+        // 4. 立即获取一次初始状态
         fetchNowPlaying()
     }
     
@@ -73,6 +77,24 @@ class AppleMusicManager: ObservableObject {
         timerCancellable?.cancel()
         if let observer = notificationObserver {
             DistributedNotificationCenter.default().removeObserver(observer)
+        }
+        if let observer = workspaceObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(observer)
+        }
+    }
+    
+    // MARK: - 监听 Apple Music 应用退出
+    private func startListeningToAppTermination() {
+        workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didTerminateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  app.bundleIdentifier == "com.apple.Music" else { return }
+            // Apple Music 已退出，立即清空状态
+            self?.isAppleMusicRunning = false
+            self?.currentTrack = nil
         }
     }
     

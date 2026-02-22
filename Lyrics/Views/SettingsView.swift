@@ -326,11 +326,21 @@ struct SettingsView: View {
     
     // MARK: - 底部版本信息
     private var footerView: some View {
-        Text("悬浮歌词 v1.0.0")
+        Text("悬浮歌词 v\(appVersion) (\(appBuildVersion))")
             .font(.system(size: 10))
             .foregroundColor(.secondary)
             .frame(maxWidth: .infinity)
             .padding(.bottom, 16)
+    }
+    
+    // 获取 App 版本号
+    private var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
+    }
+    
+    // 获取 App 构建号
+    private var appBuildVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
     }
     
     // MARK: - 设置行辅助视图

@@ -1,14 +1,18 @@
 #!/bin/bash
-
-# ============================================
+# =============================================================================
 # Lyrics App 打包脚本
-# 用途：编译并打包 macOS 应用
-# ============================================
+# 功能：构建 Release 版本 + 创建 DMG 安装包
+# 用法：./build.sh [选项]
+#   build     仅构建应用（默认）
+#   dmg       构建并创建 DMG 安装包
+#   clean     仅清理构建目录
+# =============================================================================
 
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_NAME="Lyrics"
+PROJECT_PATH="${SCRIPT_DIR}/Lyrics.xcodeproj"
 SCHEME="Lyrics"
 CONFIGURATION="${CONFIGURATION:-Release}"
 
@@ -40,33 +44,66 @@ log_error() {
     echo -e "${RED}[ERROR]${NC} $1"
 }
 
-# 自动生成版本号时间戳
+# 生成时间戳构建号 (格式: YYYYMMDDHHMMSS)
+TIMESTAMP_BUILD=$(date +"%Y%m%d%H%M%S")
+CURRENT_YEAR=$(date +"%Y")
+
+# 自动生成版本号时间戳并更新相关文件
 update_build_version() {
     # 生成时间戳格式: YYYYMMDDHHMMSS
-    local build_number=$(date +%Y%m%d%H%M%S)
+    local build_number="${TIMESTAMP_BUILD}"
+    local marketing_version=$(get_marketing_version)
     local info_plist="${SCRIPT_DIR}/Lyrics/Info.plist"
     
     log_info "更新构建版本号: ${build_number}"
     
-    # 使用 PlistBuddy 更新 CFBundleVersion
+    # 更新 project.pbxproj 中的 CURRENT_PROJECT_VERSION
+    sed -i '' "s/CURRENT_PROJECT_VERSION = .*/CURRENT_PROJECT_VERSION = ${build_number};/" "${PROJECT_PATH}/project.pbxproj"
+    log_success "已更新 project.pbxproj: CURRENT_PROJECT_VERSION = ${build_number}"
+    
+    # 更新 project.pbxproj 中的 INFOPLIST_KEY_NSHumanReadableCopyright
+    local copyright_text="Copyright © ${CURRENT_YEAR} JasonJe. All rights reserved."
+    sed -i '' "s/INFOPLIST_KEY_NSHumanReadableCopyright = \"[^\"]*\"/INFOPLIST_KEY_NSHumanReadableCopyright = \"${copyright_text}\"/g" "${PROJECT_PATH}/project.pbxproj"
+    log_success "已更新 project.pbxproj: INFOPLIST_KEY_NSHumanReadableCopyright"
+    
+    # 使用 PlistBuddy 更新 Info.plist 中的 CFBundleVersion (构建号)
     /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${build_number}" "${info_plist}" 2>/dev/null || {
-        log_warning "无法更新 Info.plist，尝试添加新键"
+        log_warning "无法更新 Info.plist CFBundleVersion，尝试添加新键"
         /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string ${build_number}" "${info_plist}"
+    }
+    
+    # 更新 Info.plist 中的 CFBundleShortVersionString (版本号)
+    /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${marketing_version}" "${info_plist}" 2>/dev/null || {
+        log_warning "无法更新 Info.plist CFBundleShortVersionString，尝试添加新键"
+        /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string ${marketing_version}" "${info_plist}"
+    }
+    
+    # 更新 Copyright 信息
+    local copyright_text="Copyright © ${CURRENT_YEAR} JasonJe. All rights reserved."
+    /usr/libexec/PlistBuddy -c "Set :NSHumanReadableCopyright ${copyright_text}" "${info_plist}" 2>/dev/null || {
+        log_warning "无法更新 Info.plist NSHumanReadableCopyright，尝试添加新键"
+        /usr/libexec/PlistBuddy -c "Add :NSHumanReadableCopyright string ${copyright_text}" "${info_plist}"
     }
     
     # Touch 文件确保 Xcode 知道文件已更改
     touch "${info_plist}"
     
-    log_success "版本号已更新: ${build_number}"
+    log_success "版本号已更新: ${marketing_version} (${build_number})"
+}
+
+# 获取版本号（从 project.pbxproj 读取）
+get_marketing_version() {
+    local version=$(grep -m1 "MARKETING_VERSION" "${PROJECT_PATH}/project.pbxproj" | sed 's/.*= \(.*\);/\1/' | tr -d ' ')
+    echo "${version:-1.0}"
 }
 
 # 清理旧的构建文件
 clean_build() {
     log_info "清理构建目录..."
     rm -rf "${OUTPUT_DIR}"
-    rm -rf "${SCRIPT_DIR}/Lyrics.xcodeproj/xcuserdata"
+    rm -rf "${PROJECT_PATH}/xcuserdata"
     rm -rf "${SCRIPT_DIR}/DerivedData"
-    xcodebuild clean -project "${SCRIPT_DIR}/${PROJECT_NAME}.xcodeproj" -scheme "${SCHEME}" -configuration "${CONFIGURATION}" 2>/dev/null || true
+    xcodebuild clean -project "${PROJECT_PATH}" -scheme "${SCHEME}" -configuration "${CONFIGURATION}" 2>/dev/null || true
     log_success "清理完成"
 }
 
@@ -74,16 +111,23 @@ clean_build() {
 build_app() {
     log_info "开始构建 ${PROJECT_NAME} (${CONFIGURATION})..."
     
-    # 获取当前版本号
-    local build_number=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "${SCRIPT_DIR}/Lyrics/Info.plist" 2>/dev/null || echo "1")
+    # 获取版本号
+    local marketing_version=$(get_marketing_version)
+    local build_version="${TIMESTAMP_BUILD}"
+    local copyright_text="Copyright © ${CURRENT_YEAR} JasonJe. All rights reserved."
     
-    # 构建，传递版本号
+    log_info "版本号: ${marketing_version} (${build_version})"
+    log_info "版权信息: ${copyright_text}"
+    
+    # 构建，传递版本号和版权信息
     xcodebuild \
-        -project "${SCRIPT_DIR}/${PROJECT_NAME}.xcodeproj" \
+        -project "${PROJECT_PATH}" \
         -scheme "${SCHEME}" \
         -configuration "${CONFIGURATION}" \
         -derivedDataPath "${OUTPUT_DIR}/DerivedData" \
-        CURRENT_PROJECT_VERSION="${build_number}" \
+        CURRENT_PROJECT_VERSION="${build_version}" \
+        MARKETING_VERSION="${marketing_version}" \
+        INFOPLIST_KEY_NSHumanReadableCopyright="${copyright_text}" \
         build
     
     if [ $? -ne 0 ]; then
@@ -110,25 +154,45 @@ create_dmg() {
     
     log_info "应用路径: $app_path"
     
-    # 创建 DMG
-    local dmg_name="${PROJECT_NAME}-$(date +%Y%m%d_%H%M%S).dmg"
+    # 获取版本号
+    local marketing_version=$(get_marketing_version)
+    
+    # 创建 DMG（使用版本号命名）
+    local dmg_name="${PROJECT_NAME}-${marketing_version}.dmg"
     local dmg_path="${OUTPUT_DIR}/${dmg_name}"
     
     log_info "创建 DMG 安装包..."
     
-    # 使用 hdiutil 创建 DMG
-    local temp_dmg="${OUTPUT_DIR}/temp.dmg"
+    # 临时 DMG 路径
+    local tmp_dmg="/tmp/${PROJECT_NAME}_tmp.dmg"
     local volume_name="${PROJECT_NAME}"
+    local volume_mount="/Volumes/${volume_name}"
     
-    # 创建临时 DMG
-    hdiutil create -srcfolder "$app_path" -volname "$volume_name" -fs HFS+ \
-        -fsargs "-c c=64,a=16,e=16" -format UDRW "$temp_dmg"
+    # 清理可能存在的旧挂载
+    hdiutil detach "${volume_mount}" 2>/dev/null || true
+    rm -f "${tmp_dmg}"
     
-    # 转换为压缩 DMG
-    hdiutil convert "$temp_dmg" -format UDZO -imagekey zlib-level=9 -o "$dmg_path"
+    # 创建临时文件夹
+    local tmp_folder="/tmp/${PROJECT_NAME}_dmg"
+    rm -rf "${tmp_folder}"
+    mkdir -p "${tmp_folder}"
     
-    # 删除临时文件
-    rm -f "$temp_dmg"
+    # 复制 app 到临时文件夹
+    cp -R "${app_path}" "${tmp_folder}/"
+    
+    # 创建 Applications 快捷方式（用于拖拽安装）
+    ln -s /Applications "${tmp_folder}/Applications"
+    
+    # 创建 DMG
+    hdiutil create -volname "${volume_name}" \
+        -srcfolder "${tmp_folder}" \
+        -ov -format UDZO \
+        -imagekey zlib-level=9 \
+        "${dmg_path}"
+    
+    # 清理临时文件
+    rm -rf "${tmp_folder}"
+    rm -f "${tmp_dmg}"
     
     log_success "DMG 创建完成: $dmg_path"
     
@@ -150,6 +214,10 @@ create_dmg() {
 
 # 仅构建（不打包 DMG）
 build_only() {
+    # 获取版本信息
+    local marketing_version=$(get_marketing_version)
+    local build_version="${TIMESTAMP_BUILD}"
+    
     # 先更新版本号
     update_build_version
     
@@ -167,12 +235,12 @@ build_only() {
         cp -R "$app_path" "$final_app_path"
         
         local app_size=$(du -sh "$final_app_path" | cut -f1)
-        local app_version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "${final_app_path}/Contents/Info.plist" 2>/dev/null || echo "unknown")
         
         echo ""
         log_info "========== 构建结果 =========="
         echo "  应用: $final_app_path ($app_size)"
-        echo "  版本: $app_version"
+        echo "  版本: ${marketing_version} (${build_version})"
+        echo "  Copyright: © ${CURRENT_YEAR} JasonJe"
         log_info "=============================="
     else
         log_error "找不到编译后的 .app 文件"
@@ -203,10 +271,18 @@ show_help() {
 main() {
     local action="${1:-build}"
     
+    # 获取版本信息
+    local marketing_version=$(get_marketing_version)
+    local build_version="${TIMESTAMP_BUILD}"
+    
     echo ""
     echo "============================================"
     echo "  ${PROJECT_NAME} 打包脚本"
-    echo "  配置: ${CONFIGURATION}"
+    echo "============================================"
+    echo "  版本号:   ${marketing_version}"
+    echo "  构建号:   ${build_version}"
+    echo "  配置:     ${CONFIGURATION}"
+    echo "  Copyright: © ${CURRENT_YEAR} JasonJe"
     echo "============================================"
     echo ""
     
