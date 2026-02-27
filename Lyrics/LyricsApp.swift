@@ -27,8 +27,8 @@ struct LyricsApp: App {
         .windowResizability(.contentSize)
         .defaultSize(width: AppConstants.UI.defaultWindowWidth, height: AppConstants.UI.defaultWindowHeight)
         
-        // 设置窗口
-        WindowGroup(id: "settings") {
+        // 设置窗口 - 使用单例模式避免多开
+        Window("设置", id: "settings") {
             SettingsView()
                 .environmentObject(musicManager)
                 .environmentObject(appSettings)
@@ -237,7 +237,7 @@ struct MenuBarContentView: View {
                 .padding(.leading, 16)
             
             // 设置
-            Button(action: { openWindow(id: "settings") }) {
+            Button(action: { openSettingsWindow() }) {
                 HStack {
                     Image(systemName: "gearshape")
                     Text("设置")
@@ -267,6 +267,34 @@ struct MenuBarContentView: View {
             .padding(.vertical, 10)
         }
         .frame(width: 280)
+    }
+    
+    // MARK: - 打开设置窗口（单例模式，确保聚焦）
+    private func openSettingsWindow() {
+        // 先尝试查找已存在的设置窗口
+        if let existingWindow = NSApplication.shared.windows.first(where: { 
+            $0.identifier?.rawValue == "settings-window" 
+        }) {
+            // 窗口已存在，聚焦到前面
+            existingWindow.makeKeyAndOrderFront(nil)
+            existingWindow.orderFrontRegardless()
+            NSApp.activate(ignoringOtherApps: true)
+        } else {
+            // 窗口不存在，创建新窗口
+            openWindow(id: "settings")
+            
+            // 延迟设置窗口标识符并确保聚焦
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                if let settingsWindow = NSApplication.shared.windows.first(where: { 
+                    $0.identifier?.rawValue == "settings" 
+                }) {
+                    settingsWindow.identifier = NSUserInterfaceItemIdentifier("settings-window")
+                    settingsWindow.makeKeyAndOrderFront(nil)
+                    settingsWindow.orderFrontRegardless()
+                    NSApp.activate(ignoringOtherApps: true)
+                }
+            }
+        }
     }
 }
 
